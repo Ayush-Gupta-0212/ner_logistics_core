@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.db import connection
 from django.utils import timezone
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -12,7 +13,8 @@ from hypothesis import strategies as st
 from apps.accounts.models import User
 from apps.core.realtime import CONTROL_TOWER_GROUP
 from apps.gis_network.models import CorridorSection, RoadEdge, RoadStatus, SectionStatus, StatusEvent
-from apps.gis_network.routing import nearest_vertex, plan_route, shortest_path
+from apps.gis_network.graph_engine import graph_for
+from apps.gis_network.routing import VEHICLES, edges_sql, nearest_vertex, plan_route, shortest_path
 from apps.gis_network.services import apply_status_event, reset_scenario_events
 
 from .conftest import build_grid, needs_osm2pgrouting
@@ -166,3 +168,39 @@ def test_route_never_uses_a_blocked_section(grid, blocked):
         assert shortest_path(grid.id, o[0], d[0], blocked_section_ids=blocked_ids) is None
     else:
         assert plan.status == "NOT_FOUND" and blocked  # only when every road at the origin is closed
+
+@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    statuses=st.dictionaries(st.integers(min_value=0, max_value=5), st.sampled_from(["BLOCKED", "SLOW", "ONE_LANE", "MAX_5T"])),
+    vehicle=st.sampled_from(["CAR", "TRUCK_16T"]),
+)
+def test_engine_matches_pgrouting(grid, statuses, vehicle):
+    """The in-memory engine finds routes exactly as fast as pgRouting's Dijkstra under the same rules."""
+    StatusEvent.objects.all().delete()
+    SectionStatus.objects.all().delete()
+    sections = list(CorridorSection.objects.filter(corridor=grid).order_by("seq"))
+    for i, kind in statuses.items():
+        status = RoadStatus.BLOCKED if kind == "BLOCKED" else RoadStatus.RESTRICTED
+        apply_status_event(sections[i], status, source=CONTROL, one_lane=kind == "ONE_LANE",
+                           max_weight_t=5 if kind == "MAX_5T" else None)
+
+    origin, destination = (90.0, 25.0), (90.05, 25.05)
+    weight = VEHICLES[vehicle]["weight_t"]
+    plan = plan_route(grid, origin, destination, vehicle=vehicle)
+    g = graph_for(grid)
+    ov = g.overlay(weight)
+    o, d = g.nearest(*origin, 5000, g.open_nodes(ov)), g.nearest(*destination, 5000)
+    if not o:
+        assert plan.status == "NOT_FOUND"
+        return
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT agg_cost FROM pgr_dijkstra(%s, %s::bigint, %s::bigint, directed := true) WHERE edge = -1",
+            [edges_sql(grid.id, weight_t=weight), int(g.node_ids[o[0]]), int(g.node_ids[d[0]])],
+        )
+        row = cur.fetchone()
+    if row is None:
+        assert plan.status == "ISOLATED"
+    else:
+        assert plan.status == "OK"
+        assert plan.routes[0].eta_min == pytest.approx(row[0] / 60, abs=0.051)

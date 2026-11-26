@@ -109,7 +109,7 @@ class RoadEdge(models.Model):
     length_m = models.FloatField()
     slope_pct = models.FloatField(null=True, help_text="Average grade between the end vertices")
     turn_deg_per_km = models.FloatField(null=True, help_text="Total heading change per km (bendiness); edges >= 100 m")
-    # Routing filters (see routing.edges_sql): plain numbers so the planner can use a btree index and skip
+    # Road-class and bounding-box filters for map/area queries: plain numbers so they use a btree index and skip
     # decoding geometries. road_rank: 0 national/state highways, 1 secondary/tertiary, 2 village roads.
     road_rank = models.SmallIntegerField(default=2)
     mid_lon = models.FloatField(default=0)
@@ -125,7 +125,7 @@ class RoadEdge(models.Model):
             models.Index(fields=["corridor", "ref"]),
             models.Index(fields=["corridor", "road_rank"], name="roadedge_corridor_rank"),
             models.Index(fields=["corridor", "mid_lon"], name="roadedge_corridor_midlon"),
-            # Routing pulls major roads by bounding box (see routing.edges_sql); this keeps that an index scan.
+            # Major roads by bounding box (map layers, area queries) stays an index scan.
             GistIndex(fields=["geom"], name="roadedge_major_geom_gist",
                       condition=~models.Q(highway__in=["unclassified", "residential"])),
         ]

@@ -198,3 +198,6 @@ OVERPASS_URLS = env_list(
 )
 # Copernicus GLO-30 DEM, 1-degree Cloud-Optimised GeoTIFF tiles (public AWS Open Data bucket, no key)
 DEM_TILE_URL = os.environ.get("DEM_TILE_URL", "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif")
+
+# Routing: load corridor graphs into memory when the ASGI server starts (see apps.gis_network.graph_engine).
+ROUTING_WARMUP = True

@@ -19,3 +19,13 @@ application = ProtocolTypeRouter(
         "websocket": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns))),
     }
 )
+
+# Load the corridor routing graphs in the background so the first route request doesn't pay for it (~2 s).
+from django.conf import settings  # noqa: E402
+
+if settings.ROUTING_WARMUP:
+    import threading  # noqa: E402
+
+    from apps.gis_network.graph_engine import warm_all  # noqa: E402
+
+    threading.Thread(target=warm_all, name="routing-warmup", daemon=True).start()

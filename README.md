@@ -1,7 +1,7 @@
 # NER Logistics Control Tower (SIH26002)
 
 AI-based smart logistics and accessibility intelligence platform for India's North Eastern Region:
-live road status, dynamic rerouting (pgRouting), disruption-risk scoring and an offline-first field PWA.
+live road status, dynamic rerouting (in-memory corridor graphs, p95 under 30 ms), disruption-risk scoring and an offline-first field PWA.
 
 Pilot corridors: **NH-10 Sevoke–Gangtok** (hero corridor for the demo) and **NH-27/NH-6 Guwahati–Silchar**.
 The full architecture review and phased build plan is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).

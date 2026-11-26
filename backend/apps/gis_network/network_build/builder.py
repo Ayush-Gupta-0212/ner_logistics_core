@@ -261,7 +261,7 @@ class NetworkBuilder:
                        COALESCE(c.tag_value, 'unknown'), '', COALESCE(left(w.name, 200), ''),
                        CASE WHEN w.reverse_cost < 0 THEN 1 WHEN w.cost < 0 THEN -1 ELSE 0 END,
                        NULL, false, NULL, w.length_m, NULL, 0, 0, NULL, NULL,
-                       -- routing filters (see routing.edges_sql): class rank and midpoint as plain numbers
+                       -- class rank and midpoint as plain numbers for indexed road-class / bounding-box filters
                        CASE WHEN c.tag_value IN ('motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link') THEN 0
                             WHEN c.tag_value IN ('secondary', 'secondary_link', 'tertiary', 'tertiary_link') THEN 1
                             ELSE 2 END,

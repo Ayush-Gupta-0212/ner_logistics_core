@@ -4,7 +4,7 @@
 >
 > **Status:** Approved 2026-11-23, then revised the same day to drop Docker.
 > - **P0–P4 done 2026-11-26: MPP reached** (see §13 for each phase's results).
-> - **Open gap:** NH-27 route latency is above the 100 ms target (see `docs/benchmarks/routing.md`).
+> - **Routing latency gate met on both corridors 2026-11-26:** p95 12 ms on NH-10 and 29 ms on NH-27 (see `docs/benchmarks/routing.md`).
 > - **Next:** P5 offline field PWA.
 
 ---
@@ -428,8 +428,8 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   6. Every edge has `section_id` (or an explicit NULL for side roads).
   7. Seed restore takes < 1 min.
 
-### P2 · Routing and status engine (2 days) · Backend · ✅ done 2026-11-26 (latency gate met on NH-10 only)
-> **Results** (`tests/test_routing_status.py`, 24 tests passing in total):
+### P2 · Routing and status engine (2 days) · Backend · ✅ done 2026-11-26
+> **Results** (`tests/test_routing_status.py`; 30 backend tests pass in total):
 > - Blocking reroutes, and clearing restores the original route.
 > - Blocking every path gives an isolation result with a staging point.
 > - A 16 t truck avoids a 10 t bridge while a 7 t truck uses it.
@@ -437,10 +437,11 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
 > - Scenario reset removes only that scenario's events.
 > - The status API requires a control-room user and publishes `section.status_changed`.
 > - A property-based test (40 random closure sets) confirms routes never use a blocked section.
+> - A second property test (random closures, restrictions, one-lane and weight limits, two vehicles) confirms the in-memory engine finds routes exactly as fast as pgRouting's Dijkstra.
 >
-> **Latency** (`bench_routing`, p95): NH-10 is **56–72 ms ✅**. NH-27 is **145–194 ms ❌**, because a few long trips fall back to the corridor-wide graph; next steps are in the benchmark notes.
+> **Latency** (`bench_routing`, 200 routes, p95): NH-10 **12 ms ✅**, NH-27 **29 ms ✅**. A three-alternative NH-27 plan takes about 70 ms. With pgRouting the same benchmark gave 56–72 ms and 145–194 ms.
 >
-> **How it reached that:** a staged road hierarchy (long-haul highways, then secondary/tertiary roads, then everything, with village roads only near the ends) and index-friendly filters (`road_rank`, `mid_lon`, `mid_lat`).
+> **How it reached that:** pgRouting rebuilds its graph from SQL on every call, and on the 61k-edge NH-27 network that, not Dijkstra (~5 ms), was the cost. Route planning now runs on an in-memory copy of each corridor graph (`apps/gis_network/graph_engine.py`: SciPy csgraph Dijkstra over every road class, a KD-tree for snapping). Road status, bridge limits and vehicle weight are read from the database on every request, so the database stays the source of truth. The server loads the graphs in the background at start (1–3 s) and reloads a corridor when it is rebuilt. pgRouting remains for the Phase 1 network checks and as the reference in tests.
 >
 > **Alternatives:** found with a penalty method instead of KSP, which returns near-identical paths.
 - **Starting point from P1:**

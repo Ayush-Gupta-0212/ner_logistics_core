@@ -1,22 +1,26 @@
-"""Routing on a corridor graph with pgRouting.
+"""Routing on a corridor graph.
 
-plan_route() is the routing service used by the API and the fleet simulator:
-- current road status from SectionStatus: BLOCKED sections are removed; RESTRICTED ones are slower
-  (x1.5, or x2 for one-lane) and closed to vehicles over their weight limit;
+plan_route() is the routing service used by the API and the fleet simulator. It runs on an in-memory copy of the
+corridor graph (graph_engine: SciPy Dijkstra), with live road status overlaid on every call:
+- BLOCKED sections are removed; RESTRICTED ones are slower (x1.5, or x2 for one-lane) and closed to vehicles
+  over their weight limit;
 - vehicle weight vs bridge load limits (Bridge.load_limit_t, OSM maxweight);
-- a bounding-box edge filter around origin and destination for speed, falling back to the whole corridor;
 - distinct alternatives by penalising edges already used (k-shortest paths tend to differ by a few metres);
-- when nothing gets through, an ISOLATED result with the furthest reachable staging point.
+- when nothing gets through, an ISOLATED result with the reachable staging point nearest the destination.
+The database stays the source of truth: status is read fresh on every call, and the graph reloads when a
+corridor is rebuilt.
 
-shortest_path() is the plain static version used by the Phase 1 network checks.
+shortest_path() is the plain static pgRouting version used by the Phase 1 network checks, and doubles as an
+independent cross-check of the engine in the tests.
 """
 
-import json
 import time
 from dataclasses import asdict, dataclass, field
 
+import numpy as np
 from django.db import connection
 
+from .graph_engine import ONE_LANE_FACTOR, RESTRICTED_FACTOR, graph_for
 from .models import Bridge, CorridorSection, RoadEdge, RoadStatus, RoadVertex, SectionStatus
 
 EDGE = RoadEdge._meta.db_table
@@ -32,18 +36,13 @@ VEHICLES = {
     "TANKER_25T": {"label": "25 t fuel tanker", "weight_t": 25.0},
 }
 DEFAULT_VEHICLE = "TRUCK_16T"
-RESTRICTED_FACTOR, ONE_LANE_FACTOR = 1.5, 2.0
 ALT_PENALTY = 1.6  # cost multiplier on edges of routes already found
 ALT_MAX_ETA_RATIO = 1.6  # alternatives slower than this x the best are not offered
 ALT_MAX_OVERLAP = 0.8  # alternatives sharing more than this share of length with a found route are skipped
 SNAP_MAX_M = 5000
-# Long trips (ends more than LONG_TRIP_DEG apart) use only national/state highways (road_rank 0) between
-# the local zones at their ends; shorter trips also use secondary and tertiary roads (road_rank 1).
-LONG_TRIP_DEG = 0.5
-LOCAL_RADIUS_DEG = 0.03  # ~3 km: minor roads allowed this close to the trip's ends
 
 
-# ---------------------------------------------------------------- SQL building blocks
+# ---------------------------------------------------------------- SQL building blocks (pgRouting)
 
 
 def status_factor_sql() -> str:
@@ -51,24 +50,8 @@ def status_factor_sql() -> str:
             f"(CASE WHEN st.one_lane THEN {ONE_LANE_FACTOR} ELSE {RESTRICTED_FACTOR} END) ELSE 1 END)")
 
 
-def edges_sql(
-    corridor_id: int,
-    *,
-    weight_t: float | None = None,
-    blocked_section_ids=(),
-    penalized_edge_ids=(),
-    bbox=None,
-    use_status: bool = True,
-    local_around=(),
-    max_rank: int = 1,
-) -> str:
-    """pgRouting edge query. Edges that can't be used get cost -1, which pgRouting treats as absent.
-
-    local_around: (lon, lat) points. When given, only roads with road_rank <= max_rank are used, except within
-    LOCAL_RADIUS_DEG of those points where every road is. That cuts the graph several-fold (most edges are
-    village streets) and is how long-haul trucks actually drive. Filters use plain numeric columns
-    (road_rank, mid_lon, mid_lat) so they come from btree indexes without decoding geometries.
-    """
+def edges_sql(corridor_id: int, *, weight_t: float | None = None, blocked_section_ids=(), use_status: bool = True) -> str:
+    """pgRouting edge query with the same rules as the engine. Unusable edges get cost -1 (pgRouting skips them)."""
     blocked = []
     if use_status:
         blocked.append(f"st.status = '{RoadStatus.BLOCKED}'")
@@ -84,36 +67,11 @@ def edges_sql(
             blocked.append(f"(st.status = '{RoadStatus.RESTRICTED}' AND st.max_weight_t IS NOT NULL AND st.max_weight_t < {w})")
     block = " OR ".join(blocked) or "false"
     factor = status_factor_sql() if use_status else "1"
-    if pids := ",".join(str(int(i)) for i in penalized_edge_ids):
-        factor += f" * (CASE WHEN e.id IN ({pids}) THEN {ALT_PENALTY} ELSE 1 END)"
-    where = f"e.corridor_id = {int(corridor_id)}"
-    box = ""
-    if bbox:
-        xmin, ymin, xmax, ymax = (float(v) for v in bbox)
-        box = f"e.mid_lon BETWEEN {xmin} AND {xmax} AND e.mid_lat BETWEEN {ymin} AND {ymax}"
-    if local_around:
-        r = LOCAL_RADIUS_DEG
-        major = f"(e.road_rank <= {int(max_rank)}" + (f" AND {box})" if box else ")")
-        near = " OR ".join(
-            f"(e.mid_lon BETWEEN {float(x) - r} AND {float(x) + r} AND e.mid_lat BETWEEN {float(y) - r} AND {float(y) + r})"
-            for x, y in local_around
-        )
-        where += f" AND ({major} OR {near})"
-    elif box:
-        where += f" AND {box}"
     return (
         f"SELECT e.id, e.source, e.target, "
         f"CASE WHEN {block} THEN -1 ELSE e.cost_s * {factor} END AS cost, "
         f"CASE WHEN {block} THEN -1 ELSE e.reverse_cost_s * {factor} END AS reverse_cost "
-        f"FROM {EDGE} e{joins} WHERE {where}"
-    )
-
-
-def blocked_section_ids(corridor_id: int) -> list[int]:
-    return list(
-        SectionStatus.objects.filter(section__corridor_id=corridor_id, status=RoadStatus.BLOCKED).values_list(
-            "section_id", flat=True
-        )
+        f"FROM {EDGE} e{joins} WHERE e.corridor_id = {int(corridor_id)}"
     )
 
 
@@ -206,7 +164,7 @@ def shortest_path(corridor_id: int, source: int, target: int, blocked_section_id
     return RouteResult(edge_ids, length_m / 1000, seconds / 60, compute_ms, ref_km)
 
 
-# ---------------------------------------------------------------- routing service
+# ---------------------------------------------------------------- routing service (in-memory graph engine)
 
 
 @dataclass
@@ -244,103 +202,50 @@ class RoutePlan:
         return data
 
 
-def _bbox(origin, destination):
-    (x1, y1), (x2, y2) = origin, destination
-    span = max(abs(x1 - x2), abs(y1 - y2))
-    margin = max(0.12, 0.4 * span)
-    return (min(x1, x2) - margin, min(y1, y2) - margin, max(x1, x2) + margin, max(y1, y2) + margin)
-
-
-def describe_path(path, *, rank: int, weight_t: float) -> PlannedRoute:
-    nodes, edges = [n for n, _ in path], [e for _, e in path]
-    with connection.cursor() as cur:
-        # One pass: per-edge rows plus (on every row, cheap to ignore) the merged display geometry.
-        cur.execute(
-            f"""WITH p AS (SELECT * FROM unnest(%s::bigint[], %s::bigint[]) WITH ORDINALITY AS t(node, edge, ord)),
-                     r AS (
-                        SELECT p.ord, e.id, e.length_m,
-                               (CASE WHEN p.node = e.source THEN e.cost_s ELSE e.reverse_cost_s END) * {status_factor_sql()} AS secs,
-                               e.section_id, e.ref, e.bridge_id, b.load_limit_t, b.name AS bridge_name,
-                               ST_Simplify(CASE WHEN p.node = e.source THEN e.geom ELSE ST_Reverse(e.geom) END, 0.00004) AS g
-                        FROM p JOIN {EDGE} e ON e.id = p.edge
-                        LEFT JOIN {STATUS} st ON st.section_id = e.section_id
-                        LEFT JOIN {BRIDGE} b ON b.id = e.bridge_id)
-                SELECT ord, id, length_m, secs, section_id, ref, bridge_id, load_limit_t, bridge_name,
-                       CASE WHEN ord = 1 THEN (SELECT ST_AsGeoJSON(ST_LineMerge(ST_Collect(g ORDER BY ord)), 5) FROM r) END
-                FROM r ORDER BY ord""",
-            [nodes, edges],
-        )
-        rows = cur.fetchall()
-        geometry = rows[0][9]
-
-    distance_m = sum(r[2] for r in rows)
-    seconds = sum(r[3] for r in rows)
+def describe(g, ov, nodes, arcs, *, rank: int, weight_t: float) -> PlannedRoute:
+    """Turn a path on the in-memory graph into the API's route description (no database round trips)."""
+    edges = g.arc_edge[arcs]
+    seconds = float(np.sum(ov.cost[arcs]))
+    distance_m = float(np.sum(g.edge_length[edges]))
     refs = {}
-    for r in rows:
-        for ref in filter(None, (r[5] or "").split(";")):
-            refs[ref] = refs.get(ref, 0) + r[2] / 1000
+    for e in edges:
+        for ref in filter(None, g.edge_refs[e].split(";")):
+            refs[ref] = refs.get(ref, 0) + g.edge_length[e] / 1000
 
-    # Consecutive edges in the same section become one segment.
     segments, warnings = [], []
-    sections = {s.id: s for s in CorridorSection.objects.filter(id__in={r[4] for r in rows if r[4]})}
-    statuses = {s.section_id: s for s in SectionStatus.objects.filter(section_id__in=sections)}
-    for r in rows:
-        sid = r[4]
-        if sid and segments and segments[-1]["section_id"] == sid:
-            segments[-1]["distance_km"] += r[2] / 1000
+    for e in edges:
+        idx = int(g.edge_section[e])
+        if idx == g.no_section:
             continue
-        if sid:
-            section, st = sections[sid], statuses.get(sid)
-            segments.append({
-                "section_id": sid, "slug": section.slug, "name": section.name, "route_ref": section.route_ref,
-                "status": st.status if st else RoadStatus.OPEN, "distance_km": r[2] / 1000,
-            })
-            if st and st.status == RoadStatus.RESTRICTED:
-                what = "one-lane traffic" if st.one_lane else "restricted"
-                warnings.append(f"{section.route_ref} {section.name}: {what}" + (f" ({st.reason})" if st.reason else ""))
+        if segments and segments[-1]["_idx"] == idx:
+            segments[-1]["distance_km"] += g.edge_length[e] / 1000
+            continue
+        section = g.sections[idx]
+        status = ov.section_status.get(idx)
+        segments.append({"_idx": idx, "section_id": section.id, "slug": section.slug, "name": section.name,
+                         "route_ref": section.route_ref, "status": status[0] if status else RoadStatus.OPEN,
+                         "distance_km": g.edge_length[e] / 1000})
+        if status and status[0] == RoadStatus.RESTRICTED:
+            what = "one-lane traffic" if status[2] else "restricted"
+            warnings.append(f"{section.route_ref} {section.name}: {what}" + (f" ({status[3]})" if status[3] else ""))
     for seg in segments:
+        seg.pop("_idx")
         seg["distance_km"] = round(seg["distance_km"], 2)
-    tight = {r[8] or "unnamed bridge" for r in rows if r[7] is not None and r[7] < weight_t * 1.2}
-    warnings += [f"Bridge near its load limit: {name}" for name in sorted(tight)]
+    tight = sorted({g.bridge_names[b] or "unnamed bridge" for b in set(g.edge_bridge[edges].tolist())
+                    if b != g.no_bridge and ov.bridge_limit[b] < weight_t * 1.2})
+    warnings += [f"Bridge near its load limit: {name}" for name in tight]
 
     return PlannedRoute(
         rank=rank,
         distance_km=round(distance_m / 1000, 2),
         eta_min=round(seconds / 60, 1),
-        geometry=json.loads(geometry),
+        geometry=g.geometry(arcs),
         segments=segments,
         refs={k: round(v, 1) for k, v in sorted(refs.items(), key=lambda kv: -kv[1])},
         warnings=warnings,
-        edge_ids=edges,
-        nodes=nodes,
+        edge_ids=[int(g.edge_ids[e]) for e in edges],
+        nodes=[int(g.node_ids[n]) for n in nodes[:-1]],
     )
-
-
-def staging_point(corridor_id: int, source: int, destination, weight_t: float) -> dict | None:
-    """The reachable vertex closest to the destination: where a cut-off truck should wait."""
-    lon, lat = destination
-    with connection.cursor() as cur:
-        cur.execute(
-            f"""SELECT ST_X(v.geom), ST_Y(v.geom),
-                       ST_Distance(v.geom::geography, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography)
-                FROM pgr_drivingDistance(%s, %s::bigint, 1e9::float8, directed := true) dd
-                JOIN {VERTEX} v ON v.id = dd.node
-                ORDER BY 3 LIMIT 1""",
-            [lon, lat, edges_sql(corridor_id, weight_t=weight_t), source],
-        )
-        row = cur.fetchone()
-        if not row:
-            return None
-        cur.execute(
-            f"""SELECT name, route_ref FROM {SECTION} WHERE corridor_id = %s
-                ORDER BY geom <-> ST_SetSRID(ST_MakePoint(%s, %s), 4326) LIMIT 1""",
-            [corridor_id, row[0], row[1]],
-        )
-        near = cur.fetchone()
-    return {
-        "lon": round(row[0], 5), "lat": round(row[1], 5), "km_from_destination": round(row[2] / 1000, 1),
-        "near": f"{near[1]} {near[0]}" if near else "",
-    }
 
 
 def plan_route(
@@ -358,8 +263,11 @@ def plan_route(
     if vehicle not in VEHICLES:
         raise ValueError(f"Unknown vehicle {vehicle!r}; choose from {', '.join(VEHICLES)}")
     weight = VEHICLES[vehicle]["weight_t"]
-    blocked = blocked_section_ids(corridor.id) + [int(i) for i in extra_blocked_section_ids]
-    blocked_names = list(CorridorSection.objects.filter(id__in=blocked).values_list("name", flat=True))
+    g = graph_for(corridor)
+    ov = g.overlay(weight, extra_blocked_section_ids)
+    extra = {g.section_index.get(int(s)) for s in extra_blocked_section_ids}
+    blocked_names = [g.sections[i].name for i in range(g.no_section)
+                     if (ov.section_status.get(i, ("",))[0] == RoadStatus.BLOCKED) or i in extra]
 
     def done(status, **kwargs):
         return RoutePlan(status=status, corridor=corridor.slug, vehicle=vehicle, blocked_sections=blocked_names,
@@ -367,60 +275,67 @@ def plan_route(
 
     # The origin may move to the nearest point with an open road (a truck at a junction takes the open branch);
     # the destination may not: if it is only reachable over blocked roads, that is an isolation, not a re-snap.
-    o = (from_vertex, 0.0) if from_vertex else nearest_vertex(corridor.id, *origin, max_m=SNAP_MAX_M, blocked_section_ids=blocked)
-    d = nearest_vertex(corridor.id, *destination, max_m=SNAP_MAX_M)
+    if from_vertex is not None:
+        o = (g.index_of(int(from_vertex)), 0.0)
+        o = o if o[0] is not None else None
+    else:
+        o = g.nearest(*origin, SNAP_MAX_M, open_nodes=g.open_nodes(ov))
+    d = g.nearest(*destination, SNAP_MAX_M)
     if not o or not d:
         return done("NOT_FOUND", origin=None, destination=None, routes=[],
                     message="Origin or destination is more than 5 km from the corridor network")
     ends = dict(origin={"lon": origin[0], "lat": origin[1], "snapped_m": round(o[1])},
                 destination={"lon": destination[0], "lat": destination[1], "snapped_m": round(d[1])})
+    if o[0] == d[0]:
+        return done("OK", routes=[], **ends, message="Origin and destination are the same point")
 
-    long_trip = max(abs(origin[0] - destination[0]), abs(origin[1] - destination[1])) > LONG_TRIP_DEG
-
-    def search(penalized=()):
-        """Cheapest graph first, widening until a route is found (so a route is never missed, only sped up):
-        long-haul roads in the bounding box -> main roads in the box -> main roads anywhere -> every road."""
-        common = dict(weight_t=weight, blocked_section_ids=extra_blocked_section_ids, penalized_edge_ids=penalized)
-        ends, box = (origin, destination), _bbox(origin, destination)
-        attempts = []
-        if long_trip:
-            attempts.append(dict(bbox=box, local_around=ends, max_rank=0))
-        attempts += [dict(bbox=box, local_around=ends, max_rank=1), dict(local_around=ends, max_rank=1), {}]
-        for extra in attempts:
-            if path := dijkstra(edges_sql(corridor.id, **extra, **common), o[0], d[0]):
-                return path
-        return []
-
-    path = search()
-    if not path:
-        if o[0] == d[0]:
-            return done("OK", routes=[], **ends, message="Origin and destination are the same point")
-        return done("ISOLATED", routes=[], **ends, staging_point=staging_point(corridor.id, o[0], destination, weight),
+    found, dist = g.shortest(ov, o[0], d[0])
+    if not found:
+        reachable = np.flatnonzero(np.isfinite(dist))
+        staging = None
+        if len(reachable):
+            metres = g.metres(destination[0], destination[1], reachable)
+            best = int(reachable[int(np.argmin(metres))])
+            staging = {"lon": round(float(g.node_lon[best]), 5), "lat": round(float(g.node_lat[best]), 5),
+                       "km_from_destination": round(float(metres.min()) / 1000, 1),
+                       "near": _nearest_section_name(corridor.id, g.node_lon[best], g.node_lat[best])}
+        return done("ISOLATED", routes=[], **ends, staging_point=staging,
                     message="No open road reaches the destination for this vehicle")
 
-    routes = [describe_path(path, rank=1, weight_t=weight)]
-    penalized = set(routes[0].edge_ids)
+    nodes, arcs, _ = found
+    routes = [describe(g, ov, nodes, arcs, rank=1, weight_t=weight)]
+    used = {int(g.arc_edge[a]) for a in arcs}
     for _ in range(max(0, alternatives - 1) * 2):
         if len(routes) >= alternatives:
             break
-        alt = search(penalized)
+        alt, _ = g.shortest(g.penalized(ov, used, ALT_PENALTY), o[0], d[0])
         if not alt:
             break
-        penalized |= {e for _, e in alt}
-        candidate = describe_path(alt, rank=len(routes) + 1, weight_t=weight)
+        alt_nodes, alt_arcs, _ = alt
+        used |= {int(g.arc_edge[a]) for a in alt_arcs}
+        candidate = describe(g, ov, alt_nodes, alt_arcs, rank=len(routes) + 1, weight_t=weight)
         if candidate.eta_min > routes[0].eta_min * ALT_MAX_ETA_RATIO:
             break
-        if any(_overlap(candidate, r) > ALT_MAX_OVERLAP for r in routes):
+        if any(_overlap(g, candidate, r) > ALT_MAX_OVERLAP for r in routes):
             continue
         routes.append(candidate)
     return done("OK", routes=routes, **ends)
 
 
-def _overlap(a: PlannedRoute, b: PlannedRoute) -> float:
+def _overlap(g, a: PlannedRoute, b: PlannedRoute) -> float:
     shared = set(a.edge_ids) & set(b.edge_ids)
-    if not shared:
+    if not shared or not a.distance_km:
         return 0.0
+    shared_m = sum(g.edge_length[g.edge_pos[e]] for e in shared)
+    return shared_m / 1000 / a.distance_km
+
+
+def _nearest_section_name(corridor_id: int, lon: float, lat: float) -> str:
     with connection.cursor() as cur:
-        cur.execute(f"SELECT COALESCE(sum(length_m), 0) FROM {EDGE} WHERE id = ANY(%s)", [list(shared)])
-        shared_m = cur.fetchone()[0]
-    return shared_m / 1000 / a.distance_km if a.distance_km else 1.0
+        cur.execute(
+            f"""SELECT name, route_ref FROM {SECTION} WHERE corridor_id = %s
+                ORDER BY geom <-> ST_SetSRID(ST_MakePoint(%s, %s), 4326) LIMIT 1""",
+            [corridor_id, float(lon), float(lat)],
+        )
+        row = cur.fetchone()
+    return f"{row[1]} {row[0]}" if row else ""
