@@ -14,6 +14,10 @@ CONTROL_TOWER_GROUP = "control_tower"
 VERSION = 1
 
 
+def driver_group(trip_id: int) -> str:
+    return f"driver_{int(trip_id)}"
+
+
 def next_seq() -> int:
     with connection.cursor() as cur:
         cur.execute("SELECT nextval('realtime_event_seq')")

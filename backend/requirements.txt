@@ -14,3 +14,4 @@ python-dotenv==1.2.4
 PyYAML==6.0.4
 numpy==2.5.5
 scipy==1.18.1
+Pillow==13.0.0

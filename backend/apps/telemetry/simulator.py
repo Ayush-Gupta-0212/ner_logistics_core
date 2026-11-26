@@ -29,7 +29,7 @@ from django.core.cache import cache
 from django.db import close_old_connections, connection
 from django.utils import timezone
 
-from apps.core.realtime import CONTROL_TOWER_GROUP, envelope, next_seq
+from apps.core.realtime import CONTROL_TOWER_GROUP, driver_group, envelope, next_seq
 from apps.gis_network.models import Corridor, CorridorSection, RoadStatus, SectionStatus
 from apps.gis_network.network_build.spec import load_spec
 from apps.gis_network.routing import EDGE, STATUS, VEHICLES, path_seconds, plan_route, status_factor_sql
@@ -175,6 +175,13 @@ class Simulator:
     def publish(self, event_type: str, payload: dict):
         message = envelope(event_type, payload, seq=next_seq(), sim_ts=self.sim_now.isoformat())
         async_to_sync(self.layer.group_send)(CONTROL_TOWER_GROUP, {"type": "broadcast", "message": message})
+
+    def tell_driver(self, sim: SimTrip, key: str, params: dict, severity: str = "INFO"):
+        """Driver room: the text is a key + params, shown on the device in the driver's language."""
+        message = envelope("driver.alert", {"trip_id": sim.trip.id, "key": key, "params": params, "severity": severity,
+                                            "eta_min": round(sim.remaining_secs() / 60, 1), "state": sim.state},
+                           seq=None, sim_ts=self.sim_now.isoformat())
+        async_to_sync(self.layer.group_send)(driver_group(sim.trip.id), {"type": "broadcast", "message": message})
 
     def run(self, fleet_spec: dict | None = None):
         if fleet_spec:
@@ -396,6 +403,8 @@ class Simulator:
             "delay_avoided_min": round((old - new) / 60, 1), "compute_ms": plan.compute_ms,
             "route": {"type": "LineString", "coordinates": [c for leg in sim.legs for c in leg.coords]},
         })
+        self.tell_driver(sim, "faster", {"section": ", ".join(via), "delta_min": round((new - old) / 60),
+                                           "eta_min": round(sim.remaining_secs() / 60)})
         return old - new
 
     @staticmethod
@@ -452,6 +461,12 @@ class Simulator:
                 "delay_avoided_min": round(wasted / 60, 1), "compute_ms": plan.compute_ms,
                 "route": {"type": "LineString", "coordinates": [c for leg in sim.legs for c in leg.coords]},
             })
+            if was_holding:
+                self.tell_driver(sim, "resumed", {"eta_min": round(new_remaining / 60)})
+            else:
+                self.tell_driver(sim, "detour", {"section": reason or ", ".join(plan.blocked_sections),
+                                                   "delta_min": round((new_remaining - old_remaining) / 60),
+                                                   "eta_min": round(new_remaining / 60)}, "WARNING")
             return "rerouted"
         if sim.state == Trip.State.HOLDING:
             return "unchanged"
@@ -464,6 +479,7 @@ class Simulator:
         self.cache_route(sim)
         self.publish("trip.stranded", {"trip_id": sim.trip.id, "label": sim.trip.label, "reason": plan.message,
                                        "staging_point": plan.staging_point, "blocked_sections": plan.blocked_sections})
+        self.tell_driver(sim, "hold", {"near": (plan.staging_point or {}).get("near", "")}, "WARNING")
         return "holding"
 
     # ------------------------------------------------------------------ movement
