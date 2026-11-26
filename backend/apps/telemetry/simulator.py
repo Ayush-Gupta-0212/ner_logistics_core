@@ -121,6 +121,7 @@ class SimTrip:
     buffered: int = 0
     hold_reason: str = ""
     staging: dict | None = None
+    turned_back: bool = False
     rng: random.Random = field(default_factory=random.Random)
 
     @property
@@ -214,7 +215,11 @@ class Simulator:
         corridors = {c.slug: c for c in Corridor.objects.exclude(built_at=None)}
         landmarks = {}
         for slug in corridors:
-            for route in load_spec(slug).routes:
+            try:
+                routes = load_spec(slug).routes
+            except FileNotFoundError:  # e.g. test corridors without a spec in pipeline/corridors
+                continue
+            for route in routes:
                 for lm in route.landmarks:
                     landmarks.setdefault((slug, lm.name), (lm.lon, lm.lat))
         Trip.objects.filter(scenario=self.scenario, simulated=True).delete()
@@ -222,10 +227,14 @@ class Simulator:
             corridor = corridors.get(item["corridor"])
             if not corridor:
                 continue
-            origin, destination = landmarks[(corridor.slug, item["from"])], landmarks[(corridor.slug, item["to"])]
+            # Ends are landmark names from the corridor spec, or explicit [lon, lat] points.
+            origin = tuple(item["from_point"]) if "from_point" in item else landmarks[(corridor.slug, item["from"])]
+            destination = tuple(item["to_point"]) if "to_point" in item else landmarks[(corridor.slug, item["to"])]
             trip = Trip.objects.create(
                 corridor=corridor, label=item["label"], vehicle=item.get("vehicle", "TRUCK_16T"), cargo=item["cargo"],
-                tonnes=item.get("tonnes", 10), origin_name=item["from"], destination_name=item["to"],
+                tonnes=item.get("tonnes", 10),
+                origin_name=item.get("from") or f"{origin[0]:.3f},{origin[1]:.3f}",
+                destination_name=item.get("to") or f"{destination[0]:.3f},{destination[1]:.3f}",
                 origin=Point(*origin, srid=4326), destination=Point(*destination, srid=4326), scenario=self.scenario,
             )
             sim = SimTrip(trip=trip, corridor=corridor, origin=origin, destination=destination, loop=item.get("loop", False),
@@ -292,11 +301,14 @@ class Simulator:
             if key not in closed_cache:
                 closed_cache[key] = self.closed_edges(*key)
             closed = closed_cache[key]
-            ahead = sim.legs[sim.leg_idx + 1:]
+            if sim.legs and sim.legs[sim.leg_idx].edge_id in closed and sim.state != Trip.State.HOLDING:
+                self.turn_back(sim, closed)  # on the closed road itself: back out the way it came
+            turned, sim.turned_back = sim.turned_back, False
+            ahead = [] if turned else sim.legs[sim.leg_idx + 1:]
             blocked_at = next((i for i, leg in enumerate(ahead) if leg.edge_id in closed), None)
-            if sim.state != Trip.State.HOLDING and blocked_at is None:
+            if sim.state != Trip.State.HOLDING and blocked_at is None and not turned:
                 continue
-            result = self.reroute(sim, ahead, blocked_at)
+            result = self.reroute(sim, ahead, blocked_at, turned_back=turned)
             (rerouted if result == "rerouted" else holding if result == "holding" else []).append(sim)
         if rerouted or holding:
             elapsed = time.perf_counter() - started
@@ -305,10 +317,30 @@ class Simulator:
                                           "text": text, "trip_ids": [s.trip.id for s in rerouted + holding]})
             self.log(text)
 
-    def reroute(self, sim: SimTrip, ahead: list, blocked_at: int | None) -> str:
-        """Plan from the next junction ahead. Returns 'rerouted', 'holding' or 'unchanged'."""
+    @staticmethod
+    def turn_back(sim: SimTrip, closed: set):
+        """The truck is on a road that just closed: retrace the closed roads it has driven, back to where it
+        entered them, so the next plan starts outside the closure."""
+        def reverse(leg: Leg) -> Leg:
+            total = leg.cum[-1]
+            return Leg(leg.edge_id, leg.next_node, leg.node, leg.section_id, leg.length_m, leg.secs,
+                       list(reversed(leg.coords)), [total - c for c in reversed(leg.cum)])
+
+        back, j = [], sim.leg_idx
+        while j >= 0 and (j == sim.leg_idx or sim.legs[j].edge_id in closed):
+            back.append(reverse(sim.legs[j]))
+            j -= 1
+        elapsed = max(0.0, sim.legs[sim.leg_idx].secs - sim.leg_elapsed)
+        sim.legs, sim.leg_idx, sim.leg_elapsed = back, 0, elapsed
+        sim.turned_back = True
+
+    def reroute(self, sim: SimTrip, ahead: list, blocked_at: int | None, turned_back: bool = False) -> str:
+        """Plan from the next junction ahead (or, after turning back, from where the closure was entered).
+        Returns 'rerouted', 'holding' or 'unchanged'."""
         current = sim.legs[sim.leg_idx] if sim.legs else None
-        start_node = current.next_node if current else None
+        # Roads already committed to: the current one, or the whole way back out of a closure.
+        keep = sim.legs[sim.leg_idx:] if turned_back else ([current] if current else [])
+        start_node = keep[-1].next_node if keep else None
         old_remaining = sim.remaining_secs()
         # Time a driver would waste driving on to the block and back if nobody told them.
         wasted = 0.0
@@ -319,7 +351,7 @@ class Simulator:
         if plan.status == "OK" and plan.routes:
             route = plan.routes[0]
             new_legs = legs_for(route.nodes, route.edge_ids)
-            sim.legs = ([current] if current else []) + new_legs
+            sim.legs = keep + new_legs
             sim.leg_idx = 0
             was_holding = sim.state == Trip.State.HOLDING
             sim.state, sim.hold_reason, sim.staging = Trip.State.REROUTED, "", None
@@ -339,8 +371,8 @@ class Simulator:
             return "rerouted"
         if sim.state == Trip.State.HOLDING:
             return "unchanged"
-        # No way through: finish the current road, then wait there.
-        sim.legs = [current] if current else []
+        # No way through: finish the current road (or back out of the closure), then wait there.
+        sim.legs = keep
         sim.leg_idx = 0
         sim.state, sim.hold_reason, sim.staging = Trip.State.HOLDING, plan.message, plan.staging_point
         sim.trip.state = sim.state

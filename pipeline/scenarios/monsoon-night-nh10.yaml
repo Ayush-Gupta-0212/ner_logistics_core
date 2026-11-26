@@ -1,0 +1,78 @@
+# Presenter-driven demo (docs/MASTER_PLAN.md §15.1). Press N for the next step, R to reset.
+# All trucks, rainfall and incidents in this file are SIMULATED; the road network, terrain and routing are real.
+title: Monsoon Night on NH-10
+description: Heavy rain over the Teesta valley, a landslide at Melli, a weak bridge on the detour, and recovery.
+corridor: nh10
+speed: 60          # simulated seconds per real second (1 real second = 1 simulated minute)
+start_time: "2026-07-14T19:30:00+05:30"
+
+cameras:
+  overview: {center: [88.55, 27.10], zoom: 9.7, pitch: 40, bearing: -15}
+  gorge: {center: [88.44, 27.03], zoom: 11.2, pitch: 55, bearing: 10}
+  detour: {center: [88.58, 27.13], zoom: 10.6, pitch: 50, bearing: -25}
+
+dead_zones:
+  - name: Teesta gorge (no signal)
+    polygon: [[88.405, 26.945], [88.465, 26.945], [88.465, 27.035], [88.405, 27.035]]
+
+fleet:
+  # Northbound: Sevoke -> Gangtok
+  - {label: "WB-73 A 1104", vehicle: TRUCK_16T, cargo: Rice, tonnes: 14, from: Sevoke, to: Gangtok, depart_min: -200, loop: true}
+  - {label: "WB-74 C 0918", vehicle: TANKER_25T, cargo: Fuel, tonnes: 20, from: Sevoke, to: Gangtok, depart_min: -165, loop: true}
+  - {label: "WB-73 B 5521", vehicle: TRUCK_7T, cargo: Medicine, tonnes: 5, from: Sevoke, to: Gangtok, depart_min: -130, loop: true}
+  - {label: "WB-76 D 2207", vehicle: TRUCK_16T, cargo: LPG, tonnes: 10, from: Sevoke, to: Gangtok, depart_min: -100, loop: true}
+  - {label: "WB-73 E 3348", vehicle: TRUCK_16T, cargo: Rice, tonnes: 15, from: Sevoke, to: Gangtok, depart_min: -75, loop: true}
+  - {label: "WB-74 F 4410", vehicle: TANKER_25T, cargo: Fuel, tonnes: 22, from: Sevoke, to: Gangtok, depart_min: -50, loop: true}
+  - {label: "WB-73 G 6612", vehicle: TRUCK_7T, cargo: Vegetables, tonnes: 6, from: Sevoke, to: Gangtok, depart_min: -30, loop: true}
+  - {label: "WB-73 H 7713", vehicle: TRUCK_16T, cargo: Cement, tonnes: 14, from: Sevoke, to: Gangtok, depart_min: -12, loop: true}
+  # Southbound: Gangtok -> Sevoke
+  - {label: "SK-01 J 2231", vehicle: TRUCK_7T, cargo: Vegetables, tonnes: 6, from: Gangtok, to: Sevoke, depart_min: -190, loop: true}
+  - {label: "SK-04 P 4410", vehicle: TRUCK_16T, cargo: Medicine, tonnes: 4, from: Gangtok, to: Sevoke, depart_min: -150, loop: true}
+  - {label: "SK-01 K 1187", vehicle: TRUCK_16T, cargo: Cement, tonnes: 12, from: Gangtok, to: Sevoke, depart_min: -115, loop: true}
+  - {label: "SK-02 L 9034", vehicle: TRUCK_7T, cargo: Rice, tonnes: 6, from: Gangtok, to: Sevoke, depart_min: -80, loop: true}
+  - {label: "SK-01 M 5560", vehicle: TANKER_25T, cargo: Fuel, tonnes: 18, from: Gangtok, to: Sevoke, depart_min: -45, loop: true}
+  - {label: "SK-04 N 3302", vehicle: TRUCK_16T, cargo: LPG, tonnes: 9, from: Gangtok, to: Sevoke, depart_min: -20, loop: true}
+  # Local runs
+  - {label: "SK-01 Q 7781", vehicle: TRUCK_7T, cargo: Medicine, tonnes: 3, from: Rangpo, to: Gangtok, depart_min: -25, loop: true}
+  - {label: "WB-73 R 8890", vehicle: TRUCK_16T, cargo: Rice, tonnes: 12, from: Teesta Bazaar, to: Singtam, depart_min: -15, loop: true}
+
+steps:
+  - title: "Evening on NH-10: 16 convoys, all roads open"
+    narration: "Rice, fuel, medicine and LPG moving between Siliguri and Gangtok. Every convoy, every section, one screen."
+    actions:
+      - {type: camera, name: overview}
+      - {type: alert, severity: INFO, text: "Control tower live: 16 simulated convoys on NH-10"}
+
+  - title: "IMD warning: very heavy rain over the Teesta valley"
+    narration: "The risk model flags the gorge sections before anything happens, and says why."
+    actions:
+      - {type: rain, sections: [nh10-s01, nh10-s02, nh10-s03, nh10-s04, nh10-s05], past_72h_mm: 175, next_24h_mm: 120, soil_moisture: 0.46}
+      - {type: rain, sections: [nh10-s06, nh10-s07, nh717a-s01, nh717a-s02, nh717a-s03, nh717a-s04, nh717a-s05, nh717a-s06], past_72h_mm: 70, next_24h_mm: 45, soil_moisture: 0.36}
+      - {type: alert, severity: WARNING, text: "IMD orange alert (simulated): very heavy rainfall over Darjeeling, Kalimpong and East Sikkim"}
+      - {type: camera, name: gorge}
+
+  - title: "Field report: landslide between Melli and Rangpo"
+    narration: "An officer reports the slide from the field. The section turns red and every affected truck is rerouted at once."
+    actions:
+      - {type: status, section: nh10-s04, status: BLOCKED, source: FIELD, reason: "Landslide debris across both lanes (field report)"}
+      - {type: alert, severity: CRITICAL, text: "NH-10 Melli – Rangpo BLOCKED: landslide reported from the field"}
+
+  - title: "Detour constraint: Bailey bridge limited to 10 t"
+    narration: "The detour has a weak bridge. Light trucks keep going; heavy tankers get a different route or are held."
+    actions:
+      - {type: status, section: nh717a-s04, status: RESTRICTED, max_weight_t: 10, source: OFFICIAL, reason: "Bailey bridge, 10 t load limit"}
+      - {type: alert, severity: WARNING, text: "NH-717A Algarah – Rhenock: Bailey bridge limited to 10 t"}
+      - {type: camera, name: detour}
+
+  - title: "One lane cleared at Melli"
+    narration: "Crews open one lane with alternating traffic. Held trucks resume."
+    actions:
+      - {type: status, section: nh10-s04, status: RESTRICTED, one_lane: true, source: CONTROL_ROOM, reason: "One lane cleared, alternating traffic"}
+      - {type: alert, severity: INFO, text: "NH-10 Melli – Rangpo: one lane open, alternating traffic"}
+      - {type: camera, name: overview}
+
+  - title: "NH-10 fully reopened"
+    narration: "From hours of phone calls to minutes: the whole disruption handled from one screen."
+    actions:
+      - {type: status, section: nh10-s04, status: OPEN, source: CONTROL_ROOM, reason: "Debris cleared"}
+      - {type: alert, severity: INFO, text: "NH-10 Melli – Rangpo reopened"}

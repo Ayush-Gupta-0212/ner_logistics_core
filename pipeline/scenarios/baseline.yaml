@@ -1,0 +1,14 @@
+# Background traffic when no demo scenario is running. All trucks are simulated.
+title: Baseline traffic
+description: A few looping convoys on both corridors so the map is never empty.
+hidden: true
+speed: 60
+fleet:
+  - {corridor: nh10, label: "WB-73 A 1104", vehicle: TRUCK_16T, cargo: Rice, tonnes: 14, from: Sevoke, to: Gangtok, depart_min: -120, loop: true}
+  - {corridor: nh10, label: "SK-01 J 2231", vehicle: TRUCK_7T, cargo: Vegetables, tonnes: 6, from: Gangtok, to: Sevoke, depart_min: -60, loop: true}
+  - {corridor: nh10, label: "WB-74 C 0918", vehicle: TANKER_25T, cargo: Fuel, tonnes: 20, from: Sevoke, to: Gangtok, depart_min: -20, loop: true}
+  - {corridor: nh10, label: "SK-04 P 4410", vehicle: TRUCK_16T, cargo: Medicine, tonnes: 4, from: Gangtok, to: Sevoke, depart_min: -170, loop: true}
+  - {corridor: nh27, label: "AS-01 QC 7702", vehicle: TRUCK_16T, cargo: Rice, tonnes: 15, from: Jorabat, to: Silchar, depart_min: -300, loop: true}
+  - {corridor: nh27, label: "AS-11 DC 3390", vehicle: TANKER_25T, cargo: Fuel, tonnes: 22, from: Silchar, to: Jorabat, depart_min: -200, loop: true}
+  - {corridor: nh27, label: "ML-05 G 1278", vehicle: TRUCK_7T, cargo: Cement, tonnes: 7, from: Jorabat, to: Silchar, depart_min: -90, loop: true}
+  - {corridor: nh27, label: "AS-01 RT 6645", vehicle: TRUCK_16T, cargo: LPG, tonnes: 10, from: Silchar, to: Jorabat, depart_min: -400, loop: true}

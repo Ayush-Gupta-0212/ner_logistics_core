@@ -106,8 +106,11 @@ DATABASES = {
         "NAME": os.environ.get("POSTGRES_DB", "ner_logistics"),
         "USER": os.environ.get("POSTGRES_USER", "ner"),
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-        "HOST": os.environ.get("DATABASE_HOST", "localhost"),
+        "HOST": os.environ.get("DATABASE_HOST", "127.0.0.1"),
         "PORT": os.environ.get("DATABASE_PORT", "5432"),
+        # Reuse connections between requests: opening one costs ~200 ms on Windows.
+        "CONN_MAX_AGE": 300,
+        "CONN_HEALTH_CHECKS": True,
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -131,7 +134,9 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 # --- Redis: db 0 = channels, 1 = celery, 2 = cache ---
-REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379")
+# 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and Memurai listens on IPv4 only, which
+# costs ~2 s per new connection (and Channels opens connections per publish from sync code).
+REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379")
 
 CHANNEL_LAYERS = {
     "default": {

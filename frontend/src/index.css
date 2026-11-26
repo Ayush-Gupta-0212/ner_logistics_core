@@ -10,5 +10,46 @@ body,
 body {
   background: #020617;
   color: #e2e8f0;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+
+.kpi-value {
+  font-size: 1.25rem;
+  line-height: 1.6rem;
+}
+.kpi-label {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Projector theme (P): projectors wash out dark UIs, so raise contrast and size. */
+.projector .kpi-value {
+  font-size: 1.9rem;
+  line-height: 2.2rem;
+}
+.projector .kpi-label {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+.projector .alert-item div:first-child {
+  font-size: 15px;
+}
+.projector aside,
+.projector footer,
+.projector header > div {
+  background: rgba(2, 6, 23, 0.95);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.ner-popup .maplibregl-popup-content {
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.ner-popup .maplibregl-popup-tip {
+  display: none;
 }

@@ -23,8 +23,8 @@ $tabs = @(
     @{ Title = "backend"; Dir = $backend; Cmd = "& '$python' -m uvicorn config.asgi:application --reload --reload-dir apps --reload-dir config --port 8000" },
     @{ Title = "worker"; Dir = $backend; Cmd = "& '$python' -m celery -A config worker --pool=solo -l info" },
     @{ Title = "beat"; Dir = $backend; Cmd = "& '$python' -m celery -A config beat -l info --schedule '$beatSchedule'" },
+    @{ Title = "simulator"; Dir = $backend; Cmd = "& '$python' manage.py run_simulator" },
     @{ Title = "frontend"; Dir = $frontend; Cmd = "npm.cmd run dev" }
-    # Phase 4 adds: @{ Title = "simulator"; Dir = $backend; Cmd = "& '$python' manage.py run_simulator" }
 )
 
 # Each tab gets its command base64-encoded, so paths and quotes survive the hand-off to a new PowerShell.

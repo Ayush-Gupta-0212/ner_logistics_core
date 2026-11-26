@@ -141,6 +141,7 @@ def apply_step(data: dict, index: int, actor=None):
     if rained:
         compute_risk(scenario=name, log=lambda *a: None)
     publish("scenario.tick", {"scenario": name, "title": data["title"], "step": index, "of_steps": len(data["steps"]),
+                              "steps": [s["title"] for s in data["steps"]], "cameras": data.get("cameras", {}),
                               "step_title": current["title"], "narration": current.get("narration", ""), "active": True})
 
 

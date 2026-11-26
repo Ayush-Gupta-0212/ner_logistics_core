@@ -2,7 +2,10 @@
 
 > **Scope.** This document reviews the proposed GeoDjango + PostGIS/pgRouting + Channels + React architecture for SIH26002 (MDoNER). It lists edge cases and improvements, gives a phased build plan with test gates, and sets out a playbook for presenting the demo. It is a planning document only and contains no implementation code.
 >
-> **Status:** Approved 2026-11-23, then revised the same day to drop Docker · **P0 done 2026-11-26** (all exit-gate checks pass; see P0 in §13) · **Next:** P1 corridor network ingestion.
+> **Status:** Approved 2026-11-23, then revised the same day to drop Docker.
+> - **P0–P4 done 2026-11-26: MPP reached** (see §13 for each phase's results).
+> - **Open gap:** NH-27 route latency is above the 100 ms target (see `docs/benchmarks/routing.md`).
+> - **Next:** P5 offline field PWA.
 
 ---
 
@@ -453,7 +456,15 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   5. Benchmark p95 < 100 ms (record the number in `docs/`).
   6. Invariant: the route never traverses a BLOCKED edge (property-based test over random blocks).
 
-### P3 · Control Tower v1 + Risk v0 (3 days, starts Day 2 on fixtures) · Frontend (+ ML for v0)
+### P3 · Control Tower v1 + Risk v0 (3 days, starts Day 2 on fixtures) · Frontend (+ ML for v0) · ✅ done 2026-11-26
+> **Results:**
+> - **Layout:** KPI strip, alert feed, section/truck/route-planner panel and scenario bar.
+> - **Map:** MapLibre with the OpenFreeMap dark basemap and AWS Terrarium hillshade plus optional 3D terrain. Sections are styled so colour isn't the only cue: teal solid when open, amber dashed when restricted, thick red with a marker when blocked. A risk glow shows on top.
+> - **Section panel:** control-room status buttons, live for signed-in users.
+> - **Route planner:** alternatives, ETA, compute time, warnings, and the isolated/staging-point case.
+> - **Risk v0:** a transparent heuristic over live Open-Meteo rainfall and soil moisture plus network terrain (grade p90, bendiness, relief). It runs hourly through Celery beat, gives plain-language factors, and is advisory only.
+>
+> **Not yet:** the offline PMTiles basemap (planned for P8 demo hardening).
 - **Deliverables:** command-centre layout (§15.3), dark basemap (PMTiles) + 3D terrain, a section status layer (colour-blind-safe styling), section detail panel, route planner (origin/destination/vehicle → route + alternates + ETA + `compute_ms`), admin status change, alert feed, KPI strip (placeholders), **risk v0 layer** (heuristic over current rainfall).
 - **Exit gate:**
   1. All four pillars are visible on screen, even if some are shallow.
@@ -461,7 +472,18 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   3. A cold load takes < 3 s on the demo laptop.
   4. There are no console errors.
 
-### P4 · Live operations: simulator, WebSocket, auto-reroute (2–3 days) · Realtime + Backend
+### P4 · Live operations: simulator, WebSocket, auto-reroute (2–3 days) · Realtime + Backend · ✅ done 2026-11-26
+> **Results** (`tests/test_simulator.py`, 28 backend tests passing):
+> - **Simulator process:** SimClock, road-snapped movement on edge travel times, GPS noise, dead zones with last-seen ghosts and buffered-fix flush.
+> - **Auto-reroute:** status changes reroute only the trucks whose remaining route crosses the closure, starting from the next junction. A truck inside the closed section backs out the way it came, to where it entered. A truck with no open route holds with a staging point and resumes when a road opens. Delay avoided is tracked per truck.
+> - **Realtime:** a control-tower WebSocket with seq gap detection and snapshot resync.
+> - **Scenario engine:** YAML scenarios (baseline traffic plus "Monsoon Night on NH-10"), presenter hotkeys, and reset back to the baseline fleet.
+>
+> **Measured in the browser** (final run): after the landslide, **10 trucks rerouted in 0.86 s with 0 holding**, including 3 that backed out of the closed section. 3 heavy trucks rerouted in 1.63 s after the bridge limit.
+>
+> **Windows finding:** use `127.0.0.1`, not `localhost`, for Redis. With `localhost` every connection waited about 2 s for IPv6 to fail first.
+>
+> **Not adopted:** deck.gl `TripsLayer`. MapLibre line trails were enough.
 - **Deliverables:** `simulator` service with SimClock (×1 to ×120), N trips (rice/fuel/medicine) spawned from depots, road-snapped interpolation along the route geometry, GPS noise, dead-zone polygons with store-and-forward, and ghost markers. Reroute service (affected trips only, next-vertex-ahead origin, HOLDING/STRANDED states). WS rooms + snapshot/seq resync. `TripsLayer` trails. **Scenario Engine v0** (YAML steps + hotkeys).
 - **Exit gate:**
   1. Twenty trucks move smoothly at ×60 with no UI jank.
@@ -471,7 +493,8 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   5. A dead-zone truck reappears and flushes its buffered track.
   6. The scenario `reset` returns to the identical initial state.
 
-> ### ✅ Minimum Pitchable Product (MPP) cut line: end of P4 (~Day 8)
+> ### ✅ Minimum Pitchable Product (MPP) cut line: end of P4 (~Day 8) · reached 2026-11-26
+> All six steps of the "Monsoon Night on NH-10" scenario ran end to end in the browser, from start through to reset. How to run it: the "Running the demo" section of the README.
 > A full dry run of the demo script happens here: map, trucks, block, instant reroute, risk v0, scenario-driven. **Everything after this line improves a demo that already works.**
 
 ### P5 · Offline field PWA + Disruption workflow (3 days, starts Day 3 on mock API) · PWA

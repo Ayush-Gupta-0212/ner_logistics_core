@@ -16,6 +16,7 @@ import math
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 from django.db import connection, transaction
 from django.utils import timezone
@@ -90,7 +91,7 @@ def fetch_open_meteo(sections, *, log=print) -> int:
         now = timezone.now()
         for section, result in zip(batch, results):
             hourly = result["hourly"]
-            times = [datetime.fromisoformat(t).replace(tzinfo=timezone.utc) for t in hourly["time"]]
+            times = [datetime.fromisoformat(t).replace(tzinfo=dt_timezone.utc) for t in hourly["time"]]
             rain = [r or 0.0 for r in hourly["precipitation"]]
             soil = hourly.get("soil_moisture_0_to_1cm") or []
             past = sum(r for t, r in zip(times, rain) if now - timedelta(hours=72) <= t <= now)

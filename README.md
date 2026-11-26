@@ -122,6 +122,43 @@ Add `--refresh` to `build_network` to re-download newer OSM data.
 Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and
 © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 
+## Running the demo (MVP: "Monsoon Night on NH-10")
+
+1. One-time setup:
+   - `.\.venv\Scripts\python.exe manage.py seed_demo` creates the control-room user from `DEMO_CONTROL_USER` /
+     `DEMO_CONTROL_PASSWORD` in `.env`.
+   - `.\.venv\Scripts\python.exe manage.py compute_risk` scores today's risk from live rainfall.
+2. Double-click `scripts\start-dev.cmd`. It opens tabs for the backend, worker, beat, **simulator** and frontend.
+3. Open http://localhost:5173, choose **Control-room sign in** (top right), then **Start** in the bottom bar.
+4. Step through with **N**. **R** resets everything the scenario created.
+
+| Step | What happens |
+|---|---|
+| 1 | 16 simulated convoys run on NH-10 and every section is open |
+| 2 | The IMD heavy-rain warning comes in and the gorge sections go HIGH risk, with reasons |
+| 3 | A field report blocks Melli – Rangpo. Affected trucks reroute in about 1 s, and trucks already on that stretch back out the way they came |
+| 4 | A Bailey bridge on the detour is limited to 10 t, so heavy trucks reroute or hold while light trucks continue |
+| 5 | One lane is cleared and held trucks resume |
+| 6 | The road fully reopens |
+
+**Presenter keys:**
+
+| Key | Action |
+|---|---|
+| **N** | Next step |
+| **R** | Reset |
+| **1 / 2 / 3** | Camera bookmarks |
+| **T** | 3D terrain |
+| **K** | Risk layer |
+| **P** | Projector theme (higher contrast) |
+| **H** | Hide panels |
+| **Esc** | Clear the selection |
+
+You can also click a section to see its status, risk factors and control-room buttons; click a truck to see its ETA, reroutes and delay avoided; and use the route planner tab for any two towns and vehicle weight.
+
+Trucks, scenario rainfall and incidents are **simulated** and labelled so on screen. The road network, terrain,
+routing and live rainfall (Open-Meteo) are real.
+
 ## Windows troubleshooting
 
 | Problem | Fix |
@@ -131,6 +168,7 @@ Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus D
 | OSGeo4W setup fails with "Can't open ... .tmp for writing" | Its package folder path is too long for Windows (260 characters). Choose a short local package folder such as `C:\OSGeo4W\packages` |
 | "permission denied to create extension" in `migrate` or `pytest` | Run `scripts\create-database.cmd` again; it makes the dev `ner` role a superuser |
 | Redis/channel checks fail | Start or restart the **Memurai** service (Services app) |
+| Everything realtime is slow (seconds per action) | Use `127.0.0.1`, not `localhost`, in `REDIS_URL`. On Windows, `localhost` tries IPv6 first and Memurai listens on IPv4 only, which costs about 2 s per connection |
 | Celery check times out | The **worker** tab must be running. It uses `--pool=solo`, because Celery doesn't officially support Windows |
 | Windows blocks `.ps1` scripts | Use the `.cmd` files; they bypass the execution policy for that one run only |
 | Phone can't reach the laptop | Allow Python and Node on **Private** networks when Windows Firewall asks, and set the Wi-Fi profile to Private |

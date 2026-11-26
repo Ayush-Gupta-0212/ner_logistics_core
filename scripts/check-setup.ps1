@@ -79,7 +79,7 @@ Write-Check $gdalOk "GDAL (OSGeo4W)" "$($gdalDll.FullName)" "Install OSGeo4W wit
 $memurai = Get-Service -Name "Memurai*" -ErrorAction SilentlyContinue | Select-Object -First 1
 $redisUp = $false
 $tcp = New-Object System.Net.Sockets.TcpClient
-try { $tcp.Connect("localhost", 6379); $redisUp = $true } catch { $redisUp = $false } finally { $tcp.Close() }
+try { $tcp.Connect("127.0.0.1", 6379); $redisUp = $true } catch { $redisUp = $false } finally { $tcp.Close() }
 Write-Check $redisUp "Redis-compatible server on port 6379" "$($memurai.Name) $($memurai.Status)" `
     "Install Memurai Developer (README step 6), or restart the Memurai service (it stops every 10 days)"
 
