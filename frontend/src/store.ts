@@ -2,10 +2,12 @@ import { create } from "zustand";
 
 import { api, currentUser } from "./api";
 import type {
+  AccessSummary,
   Alert,
   CameraView,
   Corridor,
   Disruption,
+  Isochrone,
   RoutePlan,
   ScenarioInfo,
   ScenarioState,
@@ -23,6 +25,7 @@ export type Selection =
   | { kind: "section"; id: number }
   | { kind: "trip"; id: number }
   | { kind: "disruption"; id: number }
+  | { kind: "place"; id: number }
   | { kind: "planner" }
   | null;
 
@@ -52,6 +55,9 @@ interface State {
   camera: { view: CameraView; nonce: number } | null;
   lastReroute: { text: string; ts: string } | null;
   helpOpen: boolean;
+  access: AccessSummary | null;
+  accessLayer: boolean;
+  isochrone: Isochrone | null;
 
   set: (partial: Partial<State>) => void;
   loadInitial: () => Promise<void>;
@@ -60,6 +66,7 @@ interface State {
   addAlert: (severity: Severity, text: string, extra?: Partial<Alert>) => void;
   updateSection: (id: number, patch: Partial<SectionProps>) => void;
   upsertDisruption: (d: Disruption) => void;
+  refreshAccess: () => Promise<void>;
   applyFixes: (fixes: TripFix[]) => void;
   select: (selection: Selection) => void;
   flyTo: (view: CameraView) => void;
@@ -91,6 +98,9 @@ export const useStore = create<State>((set, get) => ({
   camera: null,
   lastReroute: null,
   helpOpen: false,
+  access: null,
+  accessLayer: false,
+  isochrone: null,
 
   set: (partial) => set(partial),
 
@@ -130,6 +140,7 @@ export const useStore = create<State>((set, get) => ({
     const snapshot = await api.get<{ seq: number; trips: TripFix[] }>("/api/snapshot/");
     await get().refreshSections();
     set({ disruptions: await api.get<Disruption[]>("/api/disruptions/").catch(() => get().disruptions) });
+    void get().refreshAccess();
     set({ seq: snapshot.seq });
     get().applyFixes(snapshot.trips);
   },
@@ -146,6 +157,16 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({
       sections: s.sections.map((f) => (f.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)),
     })),
+
+  refreshAccess: async () => {
+    const corridor = get().corridor;
+    try {
+      const access = await api.get<AccessSummary>(`/api/accessibility/?corridor=${corridor}`);
+      if (get().corridor === corridor) set({ access });
+    } catch {
+      // no places loaded for this corridor yet (manage.py load_places): the layer just stays empty
+    }
+  },
 
   upsertDisruption: (d) =>
     set((s) => {
@@ -170,7 +191,19 @@ export const useStore = create<State>((set, get) => ({
     }),
 
   select: (selection) => {
-    set({ selection, tripRoute: null });
+    set({ selection, tripRoute: null, isochrone: null });
+    if (selection?.kind === "place") {
+      const place = get().access?.places.find((p) => p.id === selection.id);
+      if (place && place.kind !== "SETTLEMENT") {
+        api
+          .get<Isochrone>(`/api/accessibility/isochrone/${selection.id}/?minutes=90`)
+          .then((iso) => {
+            const current = get().selection;
+            if (current?.kind === "place" && current.id === selection.id) set({ isochrone: iso });
+          })
+          .catch(() => undefined);
+      }
+    }
     if (selection?.kind === "trip") {
       api
         .get<GeoJSON.Geometry>(`/api/fleet/trips/${selection.id}/route/`)

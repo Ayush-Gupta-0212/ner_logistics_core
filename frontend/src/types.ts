@@ -214,3 +214,36 @@ export interface Disruption {
   reports: FieldReport[];
   scenario: string | null;
 }
+
+export interface AccessPlace {
+  id: number;
+  kind: "SETTLEMENT" | "HOSPITAL" | "CLINIC";
+  name: string;
+  place_type: string;
+  population: number;
+  estimated: boolean;
+  lon: number;
+  lat: number;
+  status: "OK" | "NO_ACCESS" | "CUT_OFF" | "LONGER";
+  before_min: number | null;
+  now_min: number | null;
+}
+
+export interface AccessSummary {
+  corridor: string;
+  vehicle: string;
+  hospitals: number;
+  settlements: number;
+  cut_off: { count: number; population: number; names: string[] };
+  longer: { count: number; population: number; avg_extra_min: number };
+  places: AccessPlace[];
+  compute_ms: number;
+}
+
+export interface Isochrone {
+  place_id: number;
+  name: string;
+  minutes: number;
+  before: { area: GeoJSON.Geometry | null; settlements: number; population: number };
+  now: { area: GeoJSON.Geometry | null; settlements: number; population: number };
+}

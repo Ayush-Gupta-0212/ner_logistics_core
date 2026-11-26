@@ -7,6 +7,7 @@ const KEYS: [string, string][] = [
   ["1 / 2 / 3", "Camera bookmarks"],
   ["T", "3D terrain"],
   ["K", "Risk layer"],
+  ["A", "Villages and hospitals"],
   ["P", "Projector theme"],
   ["H", "Hide the panels"],
   ["?", "This help"],

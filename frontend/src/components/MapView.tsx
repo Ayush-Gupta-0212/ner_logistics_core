@@ -71,7 +71,7 @@ function addLayers(map: Map) {
     );
   }
 
-  for (const id of ["sections", "blocked", "plan", "trip-route", "trails", "trips", "lastfix", "staging", "disruptions"]) {
+  for (const id of ["sections", "blocked", "plan", "trip-route", "trails", "trips", "lastfix", "staging", "disruptions", "places", "iso-before", "iso-now"]) {
     if (!map.getSource(id)) {
       map.addSource(id, { type: "geojson", data: EMPTY, ...(id === "sections" ? { promoteId: "id" } : {}) });
     }
@@ -126,6 +126,17 @@ function addLayers(map: Map) {
                 "icon-rotate": ["get", "heading"], "icon-rotation-alignment": "map", "icon-offset": [0, -14],
                 "icon-allow-overlap": true, "icon-ignore-placement": true },
       paint: { "icon-color": "#f8fafc", "icon-opacity": ["case", ["get", "online"], 0.95, 0.3] } });
+  L({ id: "iso-before", type: "line", source: "iso-before",
+      paint: { "line-color": "#94a3b8", "line-width": 2, "line-dasharray": [2, 2] } });
+  L({ id: "iso-now-fill", type: "fill", source: "iso-now", paint: { "fill-color": "#22d3ee", "fill-opacity": 0.12 } });
+  L({ id: "iso-now", type: "line", source: "iso-now", paint: { "line-color": "#22d3ee", "line-width": 2 } });
+  L({ id: "places-settlements", type: "circle", source: "places", filter: ["==", ["get", "kind"], "SETTLEMENT"],
+      paint: { "circle-radius": ["interpolate", ["linear"], ["get", "size"], 0, 3, 1, 9],
+               "circle-color": ["match", ["get", "status"], "CUT_OFF", "#e11d48", "LONGER", "#f59e0b", "#cbd5e1"],
+               "circle-opacity": ["case", ["get", "alert"], 0.95, 0.6], "circle-stroke-color": "#020617", "circle-stroke-width": 1 } });
+  L({ id: "places-health", type: "circle", source: "places", filter: ["!=", ["get", "kind"], "SETTLEMENT"],
+      paint: { "circle-radius": ["case", ["==", ["get", "kind"], "HOSPITAL"], 6, 3.5], "circle-color": "#ffffff",
+               "circle-stroke-color": "#e11d48", "circle-stroke-width": ["case", ["==", ["get", "kind"], "HOSPITAL"], 2.5, 1.5] } });
   L({ id: "disruptions-halo", type: "circle", source: "disruptions",
       paint: { "circle-radius": 22, "circle-color": ["match", ["get", "status"], "VERIFIED", "#ef4444", "#f59e0b"], "circle-opacity": 0.22,
                "circle-stroke-color": ["match", ["get", "status"], "VERIFIED", "#ef4444", "#f59e0b"], "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.6 } });
@@ -194,6 +205,17 @@ function syncData(map: Map) {
                     label: `${d.type_label} · ${d.section_name}` },
     })),
   });
+  const places = (s.access?.places ?? []).filter((p) => s.accessLayer || p.status === "CUT_OFF" || p.status === "LONGER");
+  source(map, "places")?.setData({
+    type: "FeatureCollection",
+    features: places.map((p) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] },
+      properties: { id: p.id, kind: p.kind, status: p.status, name: p.name, alert: p.status !== "OK",
+                    size: Math.min(1, Math.log10(Math.max(p.population, 10)) / 4.7), population: p.population },
+    })),
+  });
+  source(map, "iso-before")?.setData(s.isochrone?.before.area ? { type: "Feature", geometry: s.isochrone.before.area as any, properties: {} } : EMPTY);
+  source(map, "iso-now")?.setData(s.isochrone?.now.area ? { type: "Feature", geometry: s.isochrone.now.area as any, properties: {} } : EMPTY);
   const selectedSection = s.selection?.kind === "section" ? s.selection.id : -1;
   map.setFilter("sections-selected", ["==", ["get", "id"], selectedSection]);
   map.setLayoutProperty("sections-risk", "visibility", s.riskLayer ? "visible" : "none");
@@ -256,6 +278,21 @@ export default function MapView() {
         popup.remove();
       });
     }
+    for (const layer of ["places-settlements", "places-health"]) {
+      map.on("click", layer, (e) => {
+        const id = e.features?.[0]?.properties?.id;
+        if (id != null) useStore.getState().select({ kind: "place", id: Number(id) });
+      });
+      map.on("mouseenter", layer, (e) => {
+        map.getCanvas().style.cursor = "pointer";
+        const p = e.features?.[0]?.properties;
+        if (p) popup.setLngLat(e.lngLat).setHTML(`<b>${p.name}</b><br/>${p.kind === "SETTLEMENT" ? `${Number(p.population).toLocaleString("en-IN")} people · ${p.status.replace("_", " ").toLowerCase()}` : p.kind.toLowerCase()}`).addTo(map);
+      });
+      map.on("mouseleave", layer, () => {
+        map.getCanvas().style.cursor = "";
+        popup.remove();
+      });
+    }
     map.on("click", "disruptions", (e) => {
       const id = e.features?.[0]?.properties?.id;
       if (id != null) useStore.getState().select({ kind: "disruption", id: Number(id) });
@@ -286,7 +323,7 @@ export default function MapView() {
     let last = useStore.getState();
     const unsubscribe = useStore.subscribe((s) => {
       if (!ready) return;
-      if (s.sections !== last.sections || s.trips !== last.trips || s.plan !== last.plan || s.selection !== last.selection || s.disruptions !== last.disruptions ||
+      if (s.sections !== last.sections || s.trips !== last.trips || s.plan !== last.plan || s.selection !== last.selection || s.disruptions !== last.disruptions || s.access !== last.access || s.accessLayer !== last.accessLayer || s.isochrone !== last.isochrone ||
           s.tripRoute !== last.tripRoute || s.riskLayer !== last.riskLayer || s.trails !== last.trails) {
         syncData(map);
       }

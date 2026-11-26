@@ -21,6 +21,7 @@ export default function TopBar({ onLogin }: { onLogin: () => void }) {
   const scenario = useStore((s) => s.scenario);
   const user = useStore((s) => s.user);
   const lastReroute = useStore((s) => s.lastReroute);
+  const access = useStore((s) => s.access);
   const set = useStore((s) => s.set);
 
   const mine = sections.filter((f) => f.properties.corridor === corridor);
@@ -68,6 +69,14 @@ export default function TopBar({ onLogin }: { onLogin: () => void }) {
           tone="text-cyan-300"
           hint="Time trucks would have lost without live road status: driving to a closure and back, or staying on a detour after the road reopened"
         />
+        {access && (
+          <Kpi
+            label="cut off · longer trip to hospital"
+            value={`${access.cut_off.count} · ${access.longer.count}`}
+            tone={access.cut_off.count ? "text-rose-300" : access.longer.count ? "text-amber-300" : "text-slate-100"}
+            hint={`Villages with no road to a hospital now: ${access.cut_off.count} (${access.cut_off.population.toLocaleString("en-IN")} people). Longer trip: ${access.longer.count} villages, +${access.longer.avg_extra_min} min on average. ${access.settlements} villages and ${access.hospitals} hospitals analysed.`}
+          />
+        )}
         {lastReroute && <Kpi label="last reroute" value={lastReroute.text} tone="text-cyan-200" />}
       </div>
 

@@ -12,7 +12,7 @@ export function useHotkeys() {
       if (e.ctrlKey || e.metaKey || e.altKey || ["INPUT", "TEXTAREA"].includes(target.tagName)) return;
       // A focused dropdown (e.g. after using the route planner) would otherwise eat N/R as type-ahead.
       if (target.tagName === "SELECT") {
-        if (!"nrtkph?".includes(e.key.toLowerCase())) return;
+        if (!"nrtkpha?".includes(e.key.toLowerCase())) return;
         target.blur();
       }
       const s = useStore.getState();
@@ -26,6 +26,7 @@ export function useHotkeys() {
         else if (key === "1") s.set({ corridor: s.corridor }); // refit happens on corridor change only; harmless
       } else if (key === "t") s.set({ terrain3d: !s.terrain3d });
       else if (key === "k") s.set({ riskLayer: !s.riskLayer });
+      else if (key === "a") s.set({ accessLayer: !s.accessLayer });
       else if (key === "p") s.set({ projector: !s.projector });
       else if (key === "h") s.set({ hudHidden: !s.hudHidden });
       else if (key === "?" || (key === "/" && e.shiftKey)) s.set({ helpOpen: !s.helpOpen });

@@ -134,9 +134,10 @@ class CorridorGraph:
         self.edge_rev_arc[self.arc_edge[~self.arc_fwd]] = k[~self.arc_fwd]
 
     # ------------------------------------------------------------------ per-request overlay
-    def overlay(self, weight_t: float, extra_blocked_sections=()) -> Overlay:
+    def overlay(self, weight_t: float, extra_blocked_sections=(), *, use_status: bool = True) -> Overlay:
+        """use_status=False gives the normal network (every road open), for before/after comparisons."""
         statuses = {}
-        for st in SectionStatus.objects.filter(section__corridor_id=self.corridor_id):
+        for st in (SectionStatus.objects.filter(section__corridor_id=self.corridor_id) if use_status else ()):
             if st.section_id in self.section_index:
                 statuses[self.section_index[st.section_id]] = (st.status, st.max_weight_t, st.one_lane, st.reason)
         size = self.no_section + 1
@@ -246,6 +247,17 @@ class CorridorGraph:
         if not (use_fwd | use_rev).all():
             return math.inf
         return float(np.sum(ov.cost[np.where(use_fwd, fwd, rev)]))
+
+    def distances(self, ov: Overlay, sources, *, towards: bool = False, limit: float = float("inf")) -> np.ndarray:
+        """Seconds from the nearest of sources to every node (towards=True: from every node to the nearest source,
+        i.e. on the reversed graph). inf where unreachable."""
+        sources = [s for s in sources if s is not None]
+        if not sources:
+            return np.full(self.n, np.inf)
+        csr = self._csr(ov.cost)
+        if towards:
+            csr = csr.transpose().tocsr()
+        return dijkstra(csr, directed=True, indices=sources, min_only=True, limit=limit)
 
     def geometry(self, arcs) -> dict:
         """The path as one LineString (simplified edge geometries, each in travel direction, joined end to end)."""

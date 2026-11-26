@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "apps.telemetry",
     "apps.incidents",
     "apps.risk_engine",
+    "apps.accessibility",
 ]
 
 MIDDLEWARE = [

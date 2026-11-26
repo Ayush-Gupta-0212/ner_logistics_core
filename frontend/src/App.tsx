@@ -16,6 +16,7 @@ export default function App() {
   const projector = useStore((s) => s.projector);
   const terrain3d = useStore((s) => s.terrain3d);
   const riskLayer = useStore((s) => s.riskLayer);
+  const accessLayer = useStore((s) => s.accessLayer);
   const set = useStore((s) => s.set);
   const helpOpen = useStore((s) => s.helpOpen);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -49,6 +50,9 @@ export default function App() {
           <div className="pointer-events-auto absolute bottom-[4.5rem] right-[19.5rem] z-10 flex gap-1 text-[11px] xl:right-[24.5rem]">
             <button onClick={() => set({ riskLayer: !riskLayer })} className={`rounded px-2 py-1 ${riskLayer ? "bg-rose-500/30 text-rose-100" : "bg-slate-900/80 text-slate-400"}`} title="Risk layer (K)">
               Risk
+            </button>
+            <button onClick={() => set({ accessLayer: !accessLayer })} className={`rounded px-2 py-1 ${accessLayer ? "bg-teal-500/30 text-teal-100" : "bg-slate-900/80 text-slate-400"}`} title="Villages and hospitals (A)">
+              Access
             </button>
             <button onClick={() => set({ terrain3d: !terrain3d })} className={`rounded px-2 py-1 ${terrain3d ? "bg-cyan-500/30 text-cyan-100" : "bg-slate-900/80 text-slate-400"}`} title="3D terrain (T)">
               3D

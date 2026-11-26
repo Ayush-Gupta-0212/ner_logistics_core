@@ -15,6 +15,7 @@ urlpatterns = [
     path("api/", include("apps.gis_network.urls")),
     path("api/", include("apps.telemetry.urls")),
     path("api/", include("apps.incidents.urls")),
+    path("api/", include("apps.accessibility.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]

@@ -231,6 +231,61 @@ function DisruptionDetail({ id, onLogin }: { id: number; onLogin: () => void }) 
   );
 }
 
+const ACCESS_TONE: Record<string, string> = {
+  OK: "bg-teal-500 text-slate-950",
+  LONGER: "bg-amber-500 text-slate-950",
+  CUT_OFF: "bg-rose-600 text-white",
+  NO_ACCESS: "bg-slate-600 text-white",
+};
+
+function PlaceDetail({ id }: { id: number }) {
+  const place = useStore((s) => s.access?.places.find((p) => p.id === id));
+  const iso = useStore((s) => s.isochrone);
+  if (!place) return <p className="text-sm text-slate-400">No longer in the accessibility data.</p>;
+  const minutes = (m: number | null) => (m == null ? "no road" : hm(m));
+  if (place.kind === "SETTLEMENT") {
+    return (
+      <div>
+        <div className="text-[11px] uppercase tracking-wider text-slate-500">{place.place_type} · OpenStreetMap</div>
+        <h3 className="mt-0.5 text-lg font-semibold text-slate-50">{place.name}</h3>
+        <div className="mt-2 flex items-center gap-2">
+          <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${ACCESS_TONE[place.status]}`}>{place.status.replace("_", " ")}</span>
+          <span className="text-xs text-slate-300">{place.population.toLocaleString("en-IN")} people{place.estimated ? " (typical for its size)" : ""}</span>
+        </div>
+        <div className="mt-3 border-t border-white/10 pt-2">
+          <Row label="To the nearest hospital, normally">{minutes(place.before_min)}</Row>
+          <Row label="Now">
+            <span className={place.status === "CUT_OFF" ? "text-rose-300" : place.status === "LONGER" ? "text-amber-300" : ""}>{minutes(place.now_min)}</span>
+          </Row>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">Drive time for an ambulance-sized vehicle under current road status.</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wider text-slate-500">{place.place_type} · OpenStreetMap</div>
+      <h3 className="mt-0.5 text-lg font-semibold text-slate-50">{place.name}</h3>
+      <div className="mt-3 rounded-lg border border-white/10 bg-white/5 p-2.5 text-[13px]">
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">Reachable within {iso?.minutes ?? 90} min</div>
+        {iso ? (
+          <>
+            <Row label="Normal network (dashed)">{iso.before.settlements} villages · {iso.before.population.toLocaleString("en-IN")} people</Row>
+            <Row label="Now (cyan)">{iso.now.settlements} villages · {iso.now.population.toLocaleString("en-IN")} people</Row>
+            {iso.now.population < iso.before.population && (
+              <p className="mt-1 text-[12px] text-amber-300">
+                {(iso.before.population - iso.now.population).toLocaleString("en-IN")} people fell outside this facility's reach.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="mt-1 text-slate-400">Computing…</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function TripDetail({ id }: { id: number }) {
   const t = useStore((s) => s.trips[id]);
   if (!t) return <p className="text-sm text-slate-400">This truck has arrived or left the corridor.</p>;
@@ -370,13 +425,13 @@ export default function SidePanel({ onLogin }: { onLogin: () => void }) {
   return (
     <aside className={`${panel} pointer-events-auto absolute right-3 top-[104px] bottom-24 z-10 flex w-72 flex-col xl:w-[22rem]`}>
       <div className="flex border-b border-white/10 text-[12px]">
-        {(["planner", "section", "trip", "disruption"] as const).map((k) => (
+        {(["planner", "section", "trip", "disruption", "place"] as const).map((k) => (
           <button
             key={k}
             onClick={() => k === "planner" && select({ kind: "planner" })}
             className={`flex-1 px-2 py-2 capitalize ${tab === k ? "border-b-2 border-cyan-400 text-cyan-200" : "text-slate-400"} ${k !== "planner" && tab !== k ? "cursor-default opacity-50" : ""}`}
           >
-            {k === "trip" ? "truck" : k === "disruption" ? "incident" : k}
+            {k === "planner" ? "plan" : k === "trip" ? "truck" : k === "disruption" ? "incident" : k}
           </button>
         ))}
       </div>
@@ -384,6 +439,7 @@ export default function SidePanel({ onLogin }: { onLogin: () => void }) {
         {selection?.kind === "section" && <SectionDetail id={selection.id} onLogin={onLogin} />}
         {selection?.kind === "trip" && <TripDetail id={selection.id} />}
         {selection?.kind === "disruption" && <DisruptionDetail id={selection.id} onLogin={onLogin} />}
+        {selection?.kind === "place" && <PlaceDetail id={selection.id} />}
         {(!selection || selection.kind === "planner") && <RoutePlanner />}
       </div>
     </aside>

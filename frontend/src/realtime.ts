@@ -10,6 +10,13 @@ let resyncing = false;
 
 const statusSeverity: Record<string, Severity> = { BLOCKED: "CRITICAL", RESTRICTED: "WARNING", OPEN: "INFO" };
 
+// Who is cut off from a hospital depends on road status: recompute shortly after status changes settle.
+let accessTimer: number | undefined;
+function refreshAccessSoon() {
+  window.clearTimeout(accessTimer);
+  accessTimer = window.setTimeout(() => void useStore.getState().refreshAccess(), 600);
+}
+
 async function resync() {
   if (resyncing) return;
   resyncing = true;
@@ -41,6 +48,7 @@ function handle(msg: Envelope<any>) {
         captured_at: p.captured_at,
       };
       store.updateSection(p.section_id, patch);
+      refreshAccessSoon();
       const what =
         p.status === "RESTRICTED"
           ? p.one_lane

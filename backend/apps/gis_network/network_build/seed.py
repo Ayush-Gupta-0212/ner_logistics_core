@@ -7,11 +7,15 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connection
 
+from apps.accessibility.models import Place
+from apps.risk_engine.models import LandslideEvent
+
 from ..models import Bridge, Corridor, CorridorSection, RoadEdge, RoadVertex
 from .tools import PipelineError, db_params, pg_tool, run
 
-# Parent tables first; restore truncates them all together.
-MODELS = [Corridor, CorridorSection, Bridge, RoadVertex, RoadEdge]
+# Parent tables first; restore truncates them all together. Places (P7) and the landslide inventory (P6) ride along
+# so a laptop restored from the seed has everything the demo uses, without Overpass or NASA downloads.
+MODELS = [Corridor, CorridorSection, Bridge, RoadVertex, RoadEdge, Place, LandslideEvent]
 DEFAULT_PATH = Path(settings.DATA_DIR) / "seed" / "network.dump"
 
 
@@ -44,7 +48,7 @@ def restore(path: Path = DEFAULT_PATH) -> dict:
         env=_env())
     with connection.cursor() as cur:
         # Identity sequences aren't part of a data-only table dump; move them past the restored ids.
-        for model in (Corridor, CorridorSection, Bridge):
+        for model in (Corridor, CorridorSection, Bridge, Place, LandslideEvent):
             table = model._meta.db_table
             cur.execute(f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE(max(id), 1)) FROM {table}")
         cur.execute(f"ANALYZE {RoadEdge._meta.db_table}")
