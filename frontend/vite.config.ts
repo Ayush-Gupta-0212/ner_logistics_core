@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { target: apiTarget, changeOrigin: true },
         "/ws": { target: apiTarget, changeOrigin: true, ws: true },
+        "/media": { target: apiTarget, changeOrigin: true }, // field report photos
       },
     },
   };

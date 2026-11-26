@@ -51,11 +51,15 @@ steps:
       - {type: alert, severity: WARNING, text: "IMD orange alert (simulated): very heavy rainfall over Darjeeling, Kalimpong and East Sikkim"}
       - {type: camera, name: gorge}
 
-  - title: "Field report: landslide between Melli and Rangpo"
-    narration: "An officer reports the slide from the field. The section turns red and every affected truck is rerouted at once."
+  - title: "Field report: landslide near Melli (unverified)"
+    narration: "An officer reports the slide from the field app. One unverified report is not enough to close a national highway: it waits for corroboration."
     actions:
-      - {type: status, section: nh10-s04, status: BLOCKED, source: FIELD, reason: "Landslide debris across both lanes (field report)"}
-      - {type: alert, severity: CRITICAL, text: "NH-10 Melli – Rangpo BLOCKED: landslide reported from the field"}
+      - {type: report, section: nh10-s04, reporter: "Officer P. Tamang, Melli outpost", incident: LANDSLIDE, impact: BLOCKED, note: "Debris across both lanes near Melli"}
+
+  - title: "Second report corroborates: road closed"
+    narration: "A second, independent officer confirms it. The disruption is verified, the section turns red and every affected truck is rerouted at once."
+    actions:
+      - {type: report, section: nh10-s04, reporter: "Officer S. Rai, Rangpo checkpost", incident: LANDSLIDE, impact: BLOCKED, note: "Slide still active, no vehicles passing"}
 
   - title: "Detour constraint: Bailey bridge limited to 10 t"
     narration: "The detour has a weak bridge. Light trucks keep going; heavy tankers get a different route or are held."
@@ -74,5 +78,5 @@ steps:
   - title: "NH-10 fully reopened"
     narration: "From hours of phone calls to minutes: the whole disruption handled from one screen."
     actions:
-      - {type: status, section: nh10-s04, status: OPEN, source: CONTROL_ROOM, reason: "Debris cleared"}
+      - {type: clear, section: nh10-s04, reason: "Debris cleared"}
       - {type: alert, severity: INFO, text: "NH-10 Melli – Rangpo reopened"}

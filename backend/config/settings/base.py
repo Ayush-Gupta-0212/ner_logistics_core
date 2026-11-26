@@ -141,7 +141,10 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379")
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [f"{REDIS_URL}/0"]},
+        # redis-py 8 defaults to a 5 s socket timeout, the same as channels-redis's 5 s blocking read for new
+        # messages, so an idle WebSocket consumer could time out and drop its connection. Give reads more room.
+        "CONFIG": {"hosts": [{"address": f"{REDIS_URL}/0", "socket_timeout": 30, "socket_connect_timeout": 5,
+                              "socket_keepalive": True}]},
     }
 }
 

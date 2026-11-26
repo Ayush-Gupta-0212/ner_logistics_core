@@ -2,7 +2,7 @@
 
 import { hm } from "./format";
 import { useStore } from "./store";
-import type { CameraView, Envelope, RiskLevel, SectionProps, Severity, TripFix } from "./types";
+import type { CameraView, Disruption, Envelope, RiskLevel, SectionProps, Severity, TripFix } from "./types";
 
 let socket: WebSocket | null = null;
 let retry = 0;
@@ -81,6 +81,40 @@ function handle(msg: Envelope<any>) {
       if (sel?.kind === "trip" && sel.id === p.trip_id) store.set({ tripRoute: p.route });
       break;
     }
+    case "disruption.opened":
+    case "disruption.updated":
+    case "disruption.verified":
+    case "disruption.cleared":
+    case "disruption.dismissed": {
+      const d = p as Disruption;
+      store.upsertDisruption(d);
+      const where = `${d.route_ref} ${d.section_name}`;
+      const n = d.reports.filter((r) => r.impact !== "OPEN" && !r.superseded).length;
+      const conf = `confidence ${Math.round(d.confidence * 100)}%`;
+      const text =
+        msg.type === "disruption.opened"
+          ? `Field report: ${d.type_label.toLowerCase()} on ${where} (unverified, ${conf})`
+          : msg.type === "disruption.updated"
+            ? `${where}: ${n} report${n === 1 ? "" : "s"} now, ${conf}${d.clear_reports ? `; ${d.clear_reports} say the road is clear` : ""}`
+            : msg.type === "disruption.verified"
+              ? `${where} ${d.impact === "BLOCKED" ? "BLOCKED" : "one lane"}: ${d.type_label.toLowerCase()} verified ${d.verified_via === "CORROBORATION" ? `by ${d.reporters} independent reports` : "by the control room"}`
+              : msg.type === "disruption.cleared"
+                ? `${where}: disruption cleared`
+                : `${where}: report dismissed by the control room`;
+      const severity: Severity = msg.type === "disruption.verified" ? "CRITICAL" : msg.type === "disruption.opened" ? "WARNING" : "INFO";
+      store.addAlert(severity, text, { disruptionId: d.id });
+      break;
+    }
+    case "incident.reported":
+      store.addAlert(
+        "INFO",
+        p.superseded
+          ? `Late field report on ${p.section_name}: newer information already exists, kept for the record`
+          : p.section_id
+            ? `Field report on ${p.section_name}: ${String(p.type).toLowerCase().replace("_", " ")}`
+            : `Field report ${p.snap_distance_m ? `${(p.snap_distance_m / 1000).toFixed(1)} km` : "far"} from any corridor road: recorded only`,
+      );
+      break;
     case "trip.stranded":
       store.addAlert("WARNING", `${p.label} holding: no open road${p.staging_point ? ` (wait near ${p.staging_point.near})` : ""}`, {
         tripIds: [p.trip_id],
@@ -114,7 +148,7 @@ function handle(msg: Envelope<any>) {
       if (p.view) store.flyTo(p.view as CameraView);
       break;
     case "network.refresh":
-      void store.refreshSections();
+      void store.resync();
       break;
   }
 }

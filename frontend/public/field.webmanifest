@@ -1,0 +1,16 @@
+{
+  "name": "NER Field: road reports",
+  "short_name": "NER Field",
+  "description": "Report landslides and road closures, even without signal. Reports sync when the network returns.",
+  "start_url": "/field",
+  "scope": "/field",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/icons/field-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/field-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/field-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

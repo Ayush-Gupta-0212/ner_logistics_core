@@ -5,6 +5,7 @@ import type {
   Alert,
   CameraView,
   Corridor,
+  Disruption,
   RoutePlan,
   ScenarioInfo,
   ScenarioState,
@@ -18,13 +19,19 @@ import type {
 const MAX_ALERTS = 60;
 const TRAIL_POINTS = 40;
 
-export type Selection = { kind: "section"; id: number } | { kind: "trip"; id: number } | { kind: "planner" } | null;
+export type Selection =
+  | { kind: "section"; id: number }
+  | { kind: "trip"; id: number }
+  | { kind: "disruption"; id: number }
+  | { kind: "planner" }
+  | null;
 
 interface State {
   corridors: Corridor[];
   corridor: string;
   vehicles: Vehicle[];
   sections: SectionFeature[];
+  disruptions: Disruption[];
   seq: number;
   connected: boolean;
   trips: Record<number, TripFix>;
@@ -52,6 +59,7 @@ interface State {
   resync: () => Promise<void>;
   addAlert: (severity: Severity, text: string, extra?: Partial<Alert>) => void;
   updateSection: (id: number, patch: Partial<SectionProps>) => void;
+  upsertDisruption: (d: Disruption) => void;
   applyFixes: (fixes: TripFix[]) => void;
   select: (selection: Selection) => void;
   flyTo: (view: CameraView) => void;
@@ -62,6 +70,7 @@ export const useStore = create<State>((set, get) => ({
   corridor: "nh10",
   vehicles: [],
   sections: [],
+  disruptions: [],
   seq: 0,
   connected: false,
   trips: {},
@@ -120,6 +129,7 @@ export const useStore = create<State>((set, get) => ({
   resync: async () => {
     const snapshot = await api.get<{ seq: number; trips: TripFix[] }>("/api/snapshot/");
     await get().refreshSections();
+    set({ disruptions: await api.get<Disruption[]>("/api/disruptions/").catch(() => get().disruptions) });
     set({ seq: snapshot.seq });
     get().applyFixes(snapshot.trips);
   },
@@ -136,6 +146,13 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({
       sections: s.sections.map((f) => (f.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)),
     })),
+
+  upsertDisruption: (d) =>
+    set((s) => {
+      const open = d.status === "REPORTED" || d.status === "VERIFIED";
+      const rest = s.disruptions.filter((x) => x.id !== d.id);
+      return { disruptions: open ? [d, ...rest] : rest };
+    }),
 
   applyFixes: (fixes) =>
     set((s) => {

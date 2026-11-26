@@ -128,6 +128,7 @@ export interface Alert {
   ts: string;
   sectionId?: number;
   tripIds?: number[];
+  disruptionId?: number;
 }
 
 export interface CameraView {
@@ -163,4 +164,52 @@ export interface Envelope<T = Record<string, unknown>> {
   ts: string | null;
   sim_ts: string | null;
   payload: T;
+}
+
+export interface FieldReport {
+  id: number;
+  client_uuid: string;
+  type: string;
+  impact: "BLOCKED" | "ONE_LANE" | "OPEN";
+  note: string;
+  lon: number;
+  lat: number;
+  accuracy_m: number | null;
+  captured_at: string;
+  clock_suspect: boolean;
+  reporter: string;
+  reporter_role: string;
+  section_id: number | null;
+  section_name: string | null;
+  snap_distance_m: number | null;
+  superseded: boolean;
+  disruption_id: number | null;
+  disruption_status: string | null;
+  photo_url: string | null;
+  photo_checks: { ok?: boolean; warnings?: string[]; time_diff_min?: number; gps_diff_m?: number; no_exif_time?: boolean };
+  simulated: boolean;
+}
+
+export interface Disruption {
+  id: number;
+  section_id: number;
+  section_name: string;
+  route_ref: string;
+  corridor: string;
+  type: string;
+  type_label: string;
+  impact: "BLOCKED" | "ONE_LANE";
+  status: "REPORTED" | "VERIFIED" | "CLEARED" | "DISMISSED";
+  confidence: number;
+  auto_verify_at: number;
+  lon: number;
+  lat: number;
+  opened_at: string;
+  last_report_at: string;
+  verified_via: "CORROBORATION" | "CONTROL_ROOM" | null;
+  closed_at: string | null;
+  reporters: number;
+  clear_reports: number;
+  reports: FieldReport[];
+  scenario: string | null;
 }

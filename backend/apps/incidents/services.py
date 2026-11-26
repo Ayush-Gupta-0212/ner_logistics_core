@@ -83,6 +83,14 @@ def snap(lon: float, lat: float) -> tuple[CorridorSection | None, int | None, fl
     return CorridorSection.objects.select_related("corridor").get(pk=section_id), edge_id, metres
 
 
+def section_point(section: CorridorSection) -> tuple[float, float]:
+    """A point on the section's road near its middle (for scripted reports)."""
+    with connection.cursor() as cur:
+        cur.execute(f"SELECT ST_X(p), ST_Y(p) FROM (SELECT ST_ClosestPoint(geom, ST_Centroid(geom)) AS p "
+                    f"FROM {CorridorSection._meta.db_table} WHERE id = %s) q", [section.id])
+        return cur.fetchone()
+
+
 # ---------------------------------------------------------------- ingest
 
 
@@ -92,7 +100,7 @@ def _reporter_label(user) -> str:
     role = {User.Role.FIELD_OFFICER: "Field officer", User.Role.DRIVER: "Driver",
             User.Role.CONTROL_ROOM_ADMIN: "Control room"}.get(user.role, "Reporter")
     name = user.get_full_name() or user.username
-    return f"{role} {name}"
+    return f"{role} · {name}"
 
 
 def ingest_reports(user, items: list[dict], device_now=None) -> list[dict]:

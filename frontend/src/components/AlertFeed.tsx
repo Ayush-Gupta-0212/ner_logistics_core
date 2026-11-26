@@ -25,7 +25,8 @@ export default function AlertFeed() {
             key={a.id}
             className={`alert-item cursor-pointer rounded-md border-l-4 px-2.5 py-1.5 ${tone[a.severity]} hover:bg-white/5`}
             onClick={() => {
-              if (a.sectionId) select({ kind: "section", id: a.sectionId });
+              if (a.disruptionId) select({ kind: "disruption", id: a.disruptionId });
+              else if (a.sectionId) select({ kind: "section", id: a.sectionId });
               else if (a.tripIds?.length === 1) select({ kind: "trip", id: a.tripIds[0] });
             }}
           >

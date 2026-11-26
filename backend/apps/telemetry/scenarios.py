@@ -10,8 +10,13 @@ Step action types:
   alert:  {severity, text}                                                 pushed to the alert feed
   camera: {name}                                                           tells screens to fly to a bookmark
   speed:  {speed}                                                          simulation speed (sim s per real s)
+  report: {section, reporter, incident?, impact?, note?, at?: [lon, lat]}   a simulated field report through the
+          incidents pipeline (it can open, corroborate and verify a disruption, like a real one)
+  clear:  {section, reason?}                                               control room clears the section's open
+          disruptions (reopening the road), or sets it OPEN if none is open
 """
 
+import uuid
 from pathlib import Path
 
 import yaml
@@ -19,9 +24,12 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.core.realtime import next_seq, publish
 from apps.gis_network.models import CorridorSection, StatusEvent
 from apps.gis_network.services import apply_status_event, reset_scenario_events
+from apps.incidents import services as incidents
+from apps.incidents.models import Disruption
 from apps.risk_engine.models import SectionRisk, WeatherSample
 from apps.risk_engine.services import compute_risk
 
@@ -136,6 +144,23 @@ def apply_step(data: dict, index: int, actor=None):
             publish("scenario.camera", {"camera": action["name"], "view": data.get("cameras", {}).get(action["name"])})
         elif kind == "speed":
             send_command("speed", speed=action["speed"])
+        elif kind == "report":
+            section = _sections(data, [action["section"]])[0]
+            lon, lat = action.get("at") or incidents.section_point(section)
+            incidents.create_report(None, {
+                "client_uuid": uuid.uuid4(), "type": action.get("incident", "LANDSLIDE"),
+                "impact": action.get("impact", "BLOCKED"), "lon": lon, "lat": lat, "accuracy_m": 12,
+                "captured_at": timezone.now(), "note": action.get("note", ""),
+            }, scenario=name, simulated=True, reporter_role=User.Role.FIELD_OFFICER, reporter_label=action["reporter"])
+        elif kind == "clear":
+            section = _sections(data, [action["section"]])[0]
+            open_ones = Disruption.objects.filter(section=section, status__in=[Disruption.Status.REPORTED, Disruption.Status.VERIFIED])
+            if open_ones.exists():
+                for disruption in open_ones:
+                    incidents.close(disruption, user=actor, reason=action.get("reason", ""))
+            else:
+                apply_status_event(section, "OPEN", source=StatusEvent.Source.CONTROL_ROOM, scenario=name,
+                                   reason=action.get("reason", ""), actor=actor)
         else:
             raise ValueError(f"Unknown scenario action {kind!r}")
     if rained:
@@ -147,6 +172,7 @@ def apply_step(data: dict, index: int, actor=None):
 
 def reset(name: str, reload_baseline: bool = True) -> int:
     """Remove everything the scenario created and return to the baseline fleet."""
+    incidents.reset_scenario_incidents(name)
     removed = reset_scenario_events(name)
     WeatherSample.objects.filter(scenario=name).delete()
     SectionRisk.objects.filter(scenario=name).delete()
