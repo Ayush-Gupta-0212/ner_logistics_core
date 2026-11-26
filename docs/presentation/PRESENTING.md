@@ -37,14 +37,17 @@ The slides are in [NER-Control-Tower.pptx](NER-Control-Tower.pptx). Every slide 
 |---|---|---|
 | 0:00 | 1–3 | Who you are, the problem, what the system does |
 | 3:00 | 4 | Introduce the demo storyline, then **switch to the browser** |
-| 3:30 | Live demo | Six scenario steps (section 3 below), about 5 minutes |
-| 8:30 | 5–7 | Back to slides: recap of the demo moments (rerouting, vehicle-aware, risk) |
-| 10:00 | 8–11 | How it is built: architecture, Django, routing performance, data |
-| 13:00 | 12–13 | Real vs simulated, what comes next |
-| 14:00 | 14 | Thank you, questions (keep the browser ready to show answers) |
+| 3:30 | Live demo | Seven scenario steps (section 3 below), about 5 minutes |
+| 8:30 | Field app | Optional 2-minute field-app demo (section 3b) |
+| 10:30 | 5–9 | Back to slides: rerouting, vehicle-aware, risk, field app, two-report rule |
+| 12:30 | 10–13 | How it is built: architecture, Django, routing performance, data |
+| 14:30 | 14–15 | Real vs simulated, what comes next |
+| 15:00 | 16 | Thank you, questions (keep the browser ready to show answers) |
 
-If you have only 10 minutes, skip slides 5–7 (the demo already showed them) and go from the demo straight to slide 8.
-
+If you have only 10 minutes:
+- skip slides 5–7 (the demo already showed them);
+- skip the field-app demo and show slides 8–9 instead;
+- then go straight to slide 10.
 Switch between PowerPoint and the browser with **Alt+Tab**. Keep only those two windows open.
 
 ---
@@ -60,12 +63,29 @@ Before you start, the browser should be on http://localhost:5173, full screen, s
 | 0 | Nothing yet | KPI strip (top), map, alert feed (left) | "This is the control tower. Every line is a real road from OpenStreetMap, coloured by status. The dots are trucks; their colour is the cargo." |
 | 1 | Pick **Monsoon Night on NH-10**, press **Start** | 16 trucks appear, banner "SCENARIO · SIMULATED DATA" | "Evening on NH-10, the road from Siliguri to Gangtok. 16 convoys, every section open. The trucks are simulated, and the screen says so." |
 | 2 | Press **N** | Orange/red glow on the gorge sections; alert "Risk model: 8 sections HIGH" | "Heavy rain is forecast. The risk score rises on the gorge sections, before anything has failed." Then **click a glowing section**: "It explains why: 175 mm of rain in three days, steep grades, saturated soil. It's advisory: it never closes a road by itself." |
-| 3 | Press **N** | Melli – Rangpo turns red; alerts list rerouted trucks; KPI "LAST REROUTE: 10 truck(s) in 0.5 s" | "A field officer reports a landslide between Melli and Rangpo. Every truck whose route crossed it is rerouted at once, from its next junction, in under a second. Trucks already inside the closed stretch turn back the way they came." |
-| 4 | Press **N** | Amber dashed section on the detour; "holding" alerts | "The detour has a Bailey bridge limited to 10 tonnes. Light trucks keep going. Heavy trucks get a different route, or wait at a staging point with the reason, instead of driving into a dead end." **Click a holding truck** in the alerts to show its panel. |
-| 5 | Press **N** | Alerts "resumed" and "back on a faster road via Melli – Rangpo"; KPI "Delay avoided" jumps | "Crews clear one lane. Held trucks resume, and trucks on long detours switch back to the shorter road automatically." |
-| 6 | Press **N** | Every section open again | "The road reopens. From hours of phone calls to one screen." |
+| 3 | Press **N** | Amber marker near Melli; alert "Field report: landslide … (unverified)"; the road is still teal | "An officer reports a landslide from the field app. One unverified report is not enough to close a national highway, so the control room is alerted but the road stays open." **Click the amber marker** to show the Incident panel: confidence below the line, one report. |
+| 4 | Press **N** | Marker turns red; Melli – Rangpo turns red; KPI "LAST REROUTE: 10 truck(s) in 0.6 s" (9 or 10, under a second) | "A second, independent officer confirms it. Now it's verified, the road closes, and every truck whose route crossed it is rerouted at once, from its next junction, in under a second. Trucks inside the closed stretch turn back the way they came." |
+| 5 | Press **N** | Amber dashed section on the detour; "holding" alerts | "The detour has a Bailey bridge limited to 10 tonnes. Light trucks keep going. Heavy trucks get a different route, or wait at a staging point with the reason, instead of driving into a dead end." **Click a holding truck** in the alerts to show its panel. |
+| 6 | Press **N** | Alerts "resumed" and "back on a faster road via Melli – Rangpo"; KPI "Delay avoided" jumps | "Crews clear one lane. Held trucks resume, and trucks on long detours switch back to the shorter road automatically." |
+| 7 | Press **N** | Marker disappears; every section open again | "The road reopens and the disruption is closed. From hours of phone calls to one screen." |
 | End | Press **R** | Back to normal traffic | Switch back to PowerPoint (**Alt+Tab**). |
 
+### 3b. Field app demo (optional, about 2 minutes)
+
+**Set up beforehand:** open a second tab at http://localhost:5173/field and sign in.
+- Use **officer1** with the `DEMO_FIELD_PASSWORD` from `.env`. If that isn't set, use the control-room password.
+- `manage.py seed_demo` creates the users.
+
+Press **F12 → Ctrl+Shift+M** for a phone-sized view, or just make the window narrow.
+
+1. Tick **Simulate offline**. The badge turns grey: "Offline".
+2. Tap **Landslide**, keep **Blocked**, then tap the map on the road between Melli and Rangpo. Optionally add a note. Press **Save report**. It shows "Queued · will send when online".
+   Say: "No signal on the mountain. The report waits on the phone, even if the app is closed."
+3. Untick **Simulate offline**. "My reports" changes to "Received · awaiting verification".
+4. Switch to the Control Tower tab. An amber marker and an alert show the unverified report. Click the marker, then **Verify: block**. The road turns red and the trucks reroute. Say: "The control room can confirm it, or a second officer can."
+5. Back in the field tab, open **Driver**, choose a truck and switch to **हिं**. Reroute alerts for that truck arrive in Hindi.
+
+Afterwards run `manage.py demo_reset`, because these reports are real data, not part of the scenario.
 **Extras if you have time or are asked:**
 - **Route planner** (right panel, "Planner" tab): pick two towns and a vehicle, then **Plan route**. Show "computed in … ms", then try a 25 t tanker against a car.
 - **T**: 3D terrain. **1 / 2 / 3**: camera bookmarks. **?**: the "About this demo" card. It lists what is real and what is simulated, which is handy when someone asks.
@@ -92,9 +112,10 @@ Before you start, the browser should be on http://localhost:5173, full screen, s
 | Sevoke → Gangtok | 89 km, 97% on NH-10, about 3.9 h for a truck |
 | Teesta gorge closed | Detour 174 km via NH-717A (+84 km), about 8.1 h |
 | Route compute time (p95) | NH-10 12 ms, NH-27 29 ms (was 56 ms and 145 ms with pgRouting) |
-| Rerouting after the landslide | 10 trucks in about 0.5–0.9 s, none left without a route |
+| Rerouting after the landslide is verified | 9–10 trucks (depends on where they are) in about 0.5–0.9 s, none left without a route |
 | One lane reopened | 3 held trucks resume; 7 trucks drop their detours (about 20 h saved) |
-| Automated tests | 31 backend tests (pytest + Hypothesis property tests) |
+| Automated tests | 40 backend tests (pytest + Hypothesis property tests), plus an end-to-end field-app test in Edge (scripts/e2e_field.py) |
+| Field app | Reports offline, survives an app restart with no network, syncs exactly once, English and Hindi |
 
 ---
 
@@ -108,7 +129,8 @@ In the North-East, a handful of hill highways carry everything: NH-10 to Sikkim,
 **Q: Who would use it?**
 - District control rooms and highway agencies (NHIDCL, BRO, state PWD), to see and set road status.
 - Logistics operators moving essentials such as fuel, rice and medicine, to reroute trucks.
-- Field officers, to report incidents from the road. That is the field app, the next phase.
+- Field officers, to report incidents from the road with the offline field app at `/field`.
+- Drivers, to get reroute alerts in their own language.
 
 **Q: What is real and what is simulated?**
 - **Real:** the road network (OpenStreetMap), terrain (Copernicus 30 m elevation model), the routing, and live rainfall and soil moisture (Open-Meteo).
@@ -165,8 +187,9 @@ Mostly the ORM. A few hot paths use raw SQL with PostGIS functions where the ORM
 Road status is an append-only event log. The current status is the event with the latest **captured_at**, meaning when it was observed, not when it arrived. A report from 10:00 that syncs at 13:00 can't overwrite a "cleared" report from 12:00. There is a test for exactly this.
 
 **Q: How did you test it?**
-31 automated tests with pytest. They cover:
+40 automated tests with pytest. They cover:
 - status changes, rerouting, isolation (no route at all) and bridge limits;
+- field reports: duplicates, the two-report rule, late reports, wrong phone clocks and photo checks;
 - the API with permissions, WebSocket events, and the simulator.
 
 There are also property-based tests with Hypothesis:
@@ -174,6 +197,8 @@ There are also property-based tests with Hypothesis:
 - another checks our in-memory router finds routes exactly as fast as pgRouting's.
 
 A `check_network` command validates every network build against known distances.
+
+`scripts/e2e_field.py` drives the real Edge browser with the network switched off and on. It checks the whole field-app flow and the Hindi driver alert.
 
 ### About routing and performance
 
@@ -195,6 +220,32 @@ No. First, only trucks whose remaining route crosses the closed section are rero
 - The WebSocket layer scales horizontally through Redis.
 - For much larger networks we would use contraction hierarchies, a precomputed speed-up for shortest paths.
 
+### About the field app
+
+**Q: How does the app work without signal?**
+- It is a Progressive Web App. A service worker stores the app's files and the road data on the phone, so it opens with no network.
+- A saved report goes into the phone's own database (IndexedDB) and waits there, even if the app is closed.
+- The report is sent automatically when the browser comes online, when the app comes back to the screen, every 30 seconds while it keeps failing (backing off to 5 minutes), or via Background Sync on Chrome.
+
+**Q: What if the same report is sent twice, for example when the network drops mid-upload?**
+The phone gives every report its own ID (a UUID) before saving it. The server has a unique constraint on that ID, so a resend returns the existing report instead of creating a new one. The end-to-end test checks this.
+
+**Q: What if the phone's clock is wrong?**
+With each batch the phone sends its current time. The server measures the difference and corrects every report's time. If the clock is off by more than 10 minutes, the report is flagged.
+
+**Q: What stops fake or mistaken reports?**
+- One report never closes a road. A disruption is verified only by two independent officers or by the control room, and the control room can dismiss it.
+- Officers count more than drivers.
+- A photo adds weight only if its camera time and GPS match the report. A copy of another reporter's photo (caught with a perceptual hash) doesn't count as independent.
+- Every status change is an event with who and when, so there is an audit trail.
+
+**Q: Why is it in Hindi?**
+Drivers and many field staff are more comfortable in Hindi. Alerts travel from the server as a message key plus values, for example "detour, section = Melli – Rangpo, +196 min". Each phone shows them in its own language, so adding Assamese or Nepali is just a new dictionary.
+
+**Q: Does it work on a real phone?**
+Yes, in Chrome on Android over the same Wi-Fi.
+- Run `npm.cmd run dev:lan` in `frontend` and open `http://<laptop-IP>:5173/field`.
+- For the offline features over plain http, Chrome needs the flag `chrome://flags/#unsafely-treat-insecure-origin-as-secure` with that address, because browsers only allow offline apps on secure origins.
 ### About the risk model
 
 **Q: Is the risk model machine learning?**
@@ -216,11 +267,9 @@ They come from assumed truck speeds per road class, adjusted for slope and bends
 **Q: What are the limitations?**
 - Trucks are simulated.
 - The risk score is a heuristic.
-- The field app for officers is still being built (its backend is done).
 - The map background needs internet.
 
-**Q: What would you do next?**
-- Finish the offline field app, so officers can report with photo and GPS without signal.
+**Q: What would you do next?** (the field app is done)
 - An ML risk model.
 - An accessibility view showing which villages and health centres are cut off.
 - Offline maps for demos.

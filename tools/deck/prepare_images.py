@@ -12,7 +12,9 @@ SHOTS = HERE.parents[1] / "docs" / "presentation" / "screenshots"
 OUT = HERE / "img"
 
 FULL = ["01-control-tower", "03-scenario-start", "04-heavy-rain-risk", "05-landslide-reroute", "06-bridge-limit",
-        "07-one-lane-reopen", "08-fully-reopened", "13-api-docs"]
+        "07-one-lane-reopen", "08-fully-reopened", "13-api-docs", "ct-disruption-panel"]
+# Phone screenshots from scripts/e2e_field.py (412 x 915 at 2x)
+PHONE = ["field-02-report-offline", "field-03-queued", "field-05-verified", "field-06-driver-hindi"]
 CROPS = {
     # name: (source, (left, top, right, bottom)) in 1920x1080 screenshot pixels
     "hero": ("05-landslide-reroute", (690, 78, 1432, 940)),
@@ -33,9 +35,11 @@ def main():
     OUT.mkdir(exist_ok=True)
     for name in FULL:
         save(Image.open(SHOTS / f"{name}.png"), name, 1920)
+    for name in PHONE:
+        save(Image.open(SHOTS / f"{name}.png"), name, 700)
     for name, (source, box) in CROPS.items():
         save(Image.open(SHOTS / f"{source}.png").crop(box), name, 1400)
-    print(f"{len(FULL) + len(CROPS)} images in {OUT}")
+    print(f"{len(FULL) + len(PHONE) + len(CROPS)} images in {OUT}")
 
 
 if __name__ == "__main__":

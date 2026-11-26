@@ -5,7 +5,9 @@
 > **Status:** Approved 2026-11-23, then revised the same day to drop Docker.
 > - **P0–P4 done 2026-11-26: MPP reached** (see §13 for each phase's results).
 > - **Routing latency gate met on both corridors 2026-11-26:** p95 12 ms on NH-10 and 29 ms on NH-27 (see `docs/benchmarks/routing.md`).
-> - **Next:** P5 offline field PWA.
+> - **P5 done 2026-11-27:** offline field app, disruption workflow, driver alerts in English and Hindi (see §13).
+> - **Showcase material:** `docs/presentation/` (slides, presenter guide, screenshots).
+> - **Next:** P6 risk model v1.
 
 ---
 
@@ -500,7 +502,30 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
 > All six steps of the "Monsoon Night on NH-10" scenario ran end to end in the browser, from start through to reset. How to run it: the "Running the demo" section of the README.
 > A full dry run of the demo script happens here: map, trucks, block, instant reroute, risk v0, scenario-driven. **Everything after this line improves a demo that already works.**
 
-### P5 · Offline field PWA + Disruption workflow (3 days, starts Day 3 on mock API) · PWA
+### P5 · Offline field PWA + Disruption workflow (3 days, starts Day 3 on mock API) · PWA · ✅ done 2026-11-27
+> **Results:**
+> - **Backend:** ``apps/incidents`` stores reports, created once per ``client_uuid``:
+>   - capture time corrected for the device clock (flagged when off by more than 10 min);
+>   - snapped to the nearest highway section within 500 m;
+>   - grouped into a ``Disruption`` per section;
+>   - photo checks: EXIF time and GPS against the report, and a perceptual hash to catch the same photo from different reporters.
+> - **Governance:** one report never closes a road. Two independent officers verify automatically (confidence 1 − ∏(1 − w); officer 0.5, driver 0.3, passing photo +0.1). Otherwise the control room verifies, clears or dismisses. Reopening is always a control-room action.
+> - **Field app (``/field``):** an installable PWA.
+>   - Three-tap report with GPS or map location, saved in an IndexedDB outbox.
+>   - Sync on online, focus, a 30 s timer with backoff, Background Sync, or "Sync now".
+>   - The service worker caches every file the first visit loaded, so the app restarts with no network.
+>   - "My reports" shows each report's server status. English and Hindi.
+> - **Driver view:** per-trip WebSocket room; reroute, hold, resume and faster-route alerts sent as keys + params and shown in the driver's language.
+> - **Control Tower:** disruption markers, an Incident panel (confidence against the auto-verify line, each report with photo checks, verify / clear / dismiss) and alerts.
+> - **Scenario:** Monsoon Night step 3 is now one officer's report (road stays open); step 4 is the corroborating report (verified, closed, trucks reroute); the reopening clears the disruption.
+> - **Gate:** 9 new backend tests (40 in total). ``scripts/e2e_field.py`` drives Edge with the network off and on and passes:
+>   - offline report, then a restart with no network;
+>   - sync exactly once, and no duplicate on re-sync;
+>   - one report leaves the road open; corroboration blocks it;
+>   - Control Tower panel, and the driver alert in Hindi.
+> - **Not done:** an offline basemap (P8). The Lighthouse "PWA" category no longer exists (removed in Lighthouse 12); installability is checked in Chrome's Application panel instead. Device testing on a real phone is left to the team (README: Field app → On a phone).
+>
+> **Found on the way:** redis-py 8's default 5 s socket timeout raced channels-redis's 5 s blocking read and dropped idle WebSocket consumers. The channel layer now uses a 30 s socket timeout.
 - **Deliverables:** §12 in full. Incident API (idempotent, batch). Snapping to an edge with distance/`ref` rules. Photo checks (EXIF + pHash). Disruption clustering, corroboration-based confidence, verify/clear actions in the Control Tower. Alerts for drivers in English/Hindi. Secure-origin setup for the phone.
 - **Exit gate:**
   1. In airplane mode: capture 3 reports with photos, kill the app, reopen (still queued), go online, and each is synced **exactly once**.

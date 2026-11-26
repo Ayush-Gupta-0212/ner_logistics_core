@@ -78,7 +78,8 @@ def main():
         page.get_by_role("button", name="Start").click()
         shot("03-scenario-start", wait=9)
 
-        steps = ["04-heavy-rain-risk", "05-landslide-reroute", "06-bridge-limit", "07-one-lane-reopen", "08-fully-reopened"]
+        steps = ["04-heavy-rain-risk", "04b-first-report", "05-landslide-reroute", "06-bridge-limit", "07-one-lane-reopen",
+                 "08-fully-reopened"]
         for name in steps:
             page.locator("button[title='Next step (N)']").click()
             shot(name, wait=8)

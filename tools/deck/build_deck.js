@@ -12,7 +12,7 @@ const { applyTheme } = require("./apply_theme.js");
 
 const OUT = path.resolve(__dirname, "../../docs/presentation/NER-Control-Tower.pptx");
 const IMG = (name) => path.join(__dirname, "img", `${name}.jpg`);
-const TESTS = process.env.DECK_TESTS || "31";
+const TESTS = process.env.DECK_TESTS || "40";
 
 const THEME = {
   name: "NER Control Tower",
@@ -143,23 +143,24 @@ pres.addSection({ title: "The system" });
   const steps = [
     ["Evening traffic", "16 convoys on NH-10, every section open", STATUS.open],
     ["Heavy-rain alert", "8 gorge sections jump to HIGH risk, with reasons", STATUS.restricted],
-    ["Landslide at Melli", "Section blocked; 10 trucks rerouted in under a second", STATUS.blocked],
+    ["First field report", "Landslide at Melli: unverified, so the road stays open", STATUS.restricted],
+    ["Second officer confirms", "Verified, road closed; about 10 trucks rerouted in under a second", STATUS.blocked],
     ["10 t Bailey bridge", "Heavy trucks reroute or hold at a staging point", STATUS.restricted],
     ["One lane cleared", "Held trucks resume; detours dropped, about 20 h saved", STATUS.restricted],
-    ["Road reopened", "Every section open again", STATUS.open],
+    ["Road reopened", "Disruption cleared, every section open", STATUS.open],
   ];
-  const x0 = 0.75, step = 2.05, cy = 2.25, d = 0.62;
-  s.addShape(S.LINE, { x: x0 + d / 2, y: cy + d / 2, w: step * 5, h: 0, line: { color: "334155", width: 2 }, objectName: "timeline" });
+  const x0 = 0.7, step = 1.78, cy = 2.1, d = 0.58;
+  s.addShape(S.LINE, { x: x0 + d / 2, y: cy + d / 2, w: step * (steps.length - 1), h: 0, line: { color: "334155", width: 2 }, objectName: "timeline" });
   steps.forEach(([title, text, color], i) => {
     const x = x0 + i * step;
     s.addShape(S.OVAL, { x, y: cy, w: d, h: d, fill: { color }, line: { color: HEX.dk2, width: 3 }, objectName: `step ${i + 1}` });
-    s.addText(String(i + 1), { x, y: cy, w: d, h: d, fontSize: 17, bold: true, fontFace: HEAD, color: i === 2 ? C.background1 : C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `step ${i + 1} number` });
+    s.addText(String(i + 1), { x, y: cy, w: d, h: d, fontSize: 16, bold: true, fontFace: HEAD, color: color === STATUS.blocked ? C.background1 : C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `step ${i + 1} number` });
     s.addText(
       [
-        { text: title, options: { bold: true, fontSize: 15, color: C.background1, breakLine: true } },
-        { text, options: { fontSize: 13, color: C.background2 } },
+        { text: title, options: { bold: true, fontSize: 14, color: C.background1, breakLine: true } },
+        { text, options: { fontSize: 12, color: C.background2 } },
       ],
-      { x: x - 0.05, y: cy + 0.85, w: 1.9, h: 1.9, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: `step ${i + 1} text` },
+      { x: x - 0.05, y: cy + 0.8, w: 1.68, h: 2.3, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: `step ${i + 1} text` },
     );
   });
   card(s, 0.6, 5.35, 12.1, 0.95, { fill: "162133", name: "keys card" });
@@ -176,12 +177,12 @@ pres.addSection({ title: "The system" });
 // ---------------------------------------------------------------- 5. landslide
 {
   const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "The system" });
-  s.addText("Landslide: 10 trucks rerouted in under a second", { placeholder: "title" });
-  screen(s, IMG("05-landslide-reroute"), 0.6, 1.55, 8.4, 4.725, { dark: true, name: "landslide", alt: "Melli to Rangpo section blocked in red; alert feed lists ten rerouted trucks" });
-  stat(s, 9.55, 1.55, 3.2, "< 1 s", "to reroute all 10 affected trucks", { color: C.accent6, dark: true, size: 40 });
+  s.addText("Landslide: every affected truck rerouted in < 1 s", { placeholder: "title" });
+  screen(s, IMG("05-landslide-reroute"), 0.6, 1.55, 8.4, 4.725, { dark: true, name: "landslide", alt: "Melli to Rangpo section blocked in red; alert feed lists the rerouted trucks" });
+  stat(s, 9.55, 1.55, 3.2, "< 1 s", "to reroute every affected truck (9 or 10, depending on where they are)", { color: C.accent6, dark: true, size: 40 });
   stat(s, 9.55, 3.15, 3.2, "0", "trucks left without a route", { color: C.accent2, dark: true, size: 40 });
-  stat(s, 9.55, 4.75, 3.2, "8 h", "of driving to the block and back, avoided", { color: C.accent3, dark: true, size: 40 });
-  s.addNotes("A field report closes Melli to Rangpo. Only the trucks whose remaining route crosses that section are rerouted, starting from their next junction so nobody U-turns mid-road. Trucks already inside the closed stretch back out the way they came. The alert feed shows each truck and its extra time.");
+  stat(s, 9.55, 4.75, 3.2, "6–8 h", "of driving to the block and back, avoided", { color: C.accent3, dark: true, size: 40 });
+  s.addNotes("The second officer's report verifies the landslide and closes Melli to Rangpo. Only the trucks whose remaining route crosses that section are rerouted, starting from their next junction so nobody U-turns mid-road. Trucks already inside the closed stretch back out the way they came. The alert feed shows each truck and its extra time.");
 }
 
 // ---------------------------------------------------------------- 6. bridge
@@ -217,13 +218,47 @@ pres.addSection({ title: "The system" });
   s.addNotes("Risk v0 is a transparent heuristic, not a black box: rainfall in the last 72 hours, the forecast, soil moisture, and terrain from a 30 m elevation model. Each section shows its score and the reasons in plain words. It is advisory: it never changes road status on its own. A machine-learning model is planned, and will only replace this if it beats it on held-out data.");
 }
 
+// ---------------------------------------------------------------- 7b. field app
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "The system" });
+  s.addText("Field reports work without signal", { placeholder: "title" });
+  const phones = [
+    ["field-02-report-offline", "1  Report offline"],
+    ["field-03-queued", "2  Queued offline"],
+    ["field-05-verified", "3  Synced, then verified"],
+  ];
+  const ph = 4.55, pw = ph * (412 / 915), gap = 0.32;
+  phones.forEach(([img, label], i) => {
+    const x = 0.75 + i * (pw + gap);
+    screen(s, IMG(img), x, 1.55, pw, ph, { name: `phone ${i + 1}`, alt: label });
+    s.addText(label, { x, y: 6.25, w: pw, h: 0.35, fontSize: 13, bold: true, color: C.text1, align: "center", margin: 0, isTextBox: true, objectName: `phone ${i + 1} label` });
+  });
+  const x = 7.85, w = 4.9;
+  dotRow(s, x, 1.55, w, STATUS.open, "Three taps, no signal needed", "Type, photo, place (GPS or map). Saved on the phone until a network appears.", { h: 1.15, size: 16 });
+  dotRow(s, x, 2.8, w, C.accent1, "Sent exactly once", "Each report carries its own ID, so a retried or replayed sync never makes a duplicate.", { h: 1.15, size: 16 });
+  dotRow(s, x, 4.05, w, STATUS.restricted, "Late news can't overwrite newer news", "Status follows when a report was observed, not when it arrived; phone clocks are corrected.", { h: 1.15, size: 16 });
+  dotRow(s, x, 5.3, w, C.accent5, "English and Hindi", "Officers and drivers choose their language; driver alerts arrive in it.", { h: 1.0, size: 16 });
+  s.addNotes("This is the field app at /field, an installable web app. An officer at the slide has no signal: they pick the type, take a photo and mark the place, and the report waits on the phone. When a bar of signal appears, it syncs by itself, exactly once, because every report has its own ID. Status follows the time of observation, so a report that arrives hours late can't reopen or re-close a road against newer information. Our end-to-end test turns the network off, closes and reopens the app, and checks all of this.");
+}
+
+// ---------------------------------------------------------------- 7c. governance in action
+{
+  const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "The system" });
+  s.addText("One report waits. Two close the road.", { placeholder: "title" });
+  screen(s, IMG("ct-disruption-panel"), 0.6, 1.55, 8.4, 4.725, { dark: true, name: "incident panel", alt: "Control Tower incident panel: landslide on Melli to Rangpo, verified by two independent reports, 75% confidence" });
+  stat(s, 9.55, 1.5, 3.2, "1", "officer report: control room alerted, road stays open", { color: C.accent3, dark: true, size: 40 });
+  stat(s, 9.55, 3.1, 3.2, "2", "independent officers: verified, road closed, trucks rerouted", { color: C.accent4, dark: true, size: 40 });
+  s.addText("Photos are checked for time, place and copies of another reporter's photo. Reopening is always a control-room decision.", { x: 9.55, y: 4.85, w: 3.2, h: 1.4, fontSize: 13, color: C.background2, margin: 0, valign: "top", isTextBox: true, objectName: "photo checks" });
+  s.addNotes("One unverified report should never close a national highway, so a single report only alerts the control room. When a second, independent officer reports the same section, confidence crosses the line and the disruption is verified automatically, the road closes and trucks reroute. The control room can also verify, clear or dismiss by hand. A photo adds weight only if its time and place match the report, and a copy of someone else's photo doesn't count as independent.");
+}
+
 // ---------------------------------------------------------------- 8. architecture
 pres.addSection({ title: "How it is built" });
 {
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
   s.addText("How the pieces fit together", { placeholder: "title" });
   const layers = [
-    ["Clients", [["Control Tower", "React 19 · MapLibre GL"], ["Field & driver app", "Offline PWA (Phase 5)"]]],
+    ["Clients", [["Control Tower", "React 19 · MapLibre GL"], ["Field & driver app", "Offline PWA · English / Hindi"]]],
     ["Django 5.2 · ASGI", [["REST API", "DRF + OpenAPI docs"], ["WebSockets", "Channels, sequence numbers"], ["Domain services", "status events · routing"]]],
     ["Background", [["Fleet simulator", "SimClock · convoys · scenarios"], ["Celery worker + beat", "weather · risk scoring"]]],
     ["Data", [["PostgreSQL + PostGIS", "pgRouting · 85k segments"], ["Redis (Memurai)", "channel layer · broker · cache"], ["Routing graphs", "in memory · SciPy"]]],
@@ -357,7 +392,7 @@ pres.addSection({ title: "Wrap-up" });
   s.addText("Real versus simulated, stated openly", { placeholder: "title" });
   const cols = [
     ["Real", STATUS.open, ["Road network: OpenStreetMap, 84.8k segments", "Terrain: Copernicus GLO-30 elevation", "Routing and rerouting logic", "Live rainfall and soil moisture (Open-Meteo)"]],
-    ["Simulated", STATUS.restricted, ["Trucks, cargo and GPS positions", "Scenario rainfall, landslide and bridge limit", "Telecom dead zones", "All of it labelled SIMULATED on screen"]],
+    ["Simulated", STATUS.restricted, ["Trucks, cargo and GPS positions", "Scenario rain, the officers' reports and the bridge limit", "Telecom dead zones", "All of it labelled SIMULATED on screen"]],
   ];
   cols.forEach(([head, color, items], i) => {
     const x = 0.6 + i * 6.2;
@@ -382,10 +417,10 @@ pres.addSection({ title: "Wrap-up" });
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Wrap-up" });
   s.addText("What comes next", { placeholder: "title" });
   const items = [
-    ["P5", "Offline field app", "Officers report a landslide with photo and GPS without signal; it syncs exactly once. Two independent reports verify it.", "Backend built", STATUS.restricted],
+    ["P5", "Offline field app", "Built: reports with photo and GPS without signal, synced exactly once; two independent reports verify a disruption.", "Done", STATUS.open],
     ["P6", "ML risk model", "Train on dated landslide records and past rainfall; explain each score; ship only if it beats the heuristic.", "Planned", C.accent5],
     ["P7", "Accessibility", "Which villages and health centres are cut off by a closure, and how much longer the trip becomes.", "Planned", C.accent5],
-    ["P8", "Demo hardening", "Offline maps, one-click preflight and reset, and an end-to-end test of the whole scenario.", "Started", STATUS.open],
+    ["P8", "Demo hardening", "Offline maps and a one-click preflight. Demo reset and end-to-end tests already run.", "Started", STATUS.restricted],
   ];
   const cw = 2.85, gap = 0.233;
   items.forEach(([phase, title, text, status, color], i) => {
@@ -396,7 +431,7 @@ pres.addSection({ title: "Wrap-up" });
     s.addText(text, { x: x + 0.3, y: 3.15, w: cw - 0.6, h: 2.3, fontSize: 14, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: `${phase} text` });
     pill(s, x + 0.3, 5.1, 1.65, status, color, { color: color === C.accent5 ? C.background1 : C.text2 });
   });
-  s.addNotes("Phases 0 to 4 are done: the network, routing, the control tower, the live fleet and the demo. Next is the offline field app, where officers report from places with no signal and reports sync when a bar appears; its backend is already built. Then a machine-learning risk model, an accessibility view of which villages are cut off, and hardening for live demos.");
+  s.addNotes("Phases 0 to 5 are done: the network, routing, the control tower, the live fleet, the demo and the offline field app. Next comes a machine-learning risk model, an accessibility view of which villages are cut off, and hardening for live demos.");
 }
 
 // ---------------------------------------------------------------- 14. close

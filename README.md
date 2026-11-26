@@ -1,7 +1,7 @@
 # NER Logistics Control Tower (SIH26002)
 
 AI-based smart logistics and accessibility intelligence platform for India's North Eastern Region:
-live road status, dynamic rerouting (in-memory corridor graphs, p95 under 30 ms), disruption-risk scoring and an offline-first field PWA.
+live road status, dynamic rerouting (in-memory corridor graphs, p95 under 30 ms), disruption-risk scoring and an offline-first field app with English and Hindi.
 
 Pilot corridors: **NH-10 Sevoke–Gangtok** (hero corridor for the demo) and **NH-27/NH-6 Guwahati–Silchar**.
 The full architecture review and phased build plan is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
@@ -126,7 +126,7 @@ Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus D
 
 1. One-time setup:
    - `.\.venv\Scripts\python.exe manage.py seed_demo` creates the control-room user from `DEMO_CONTROL_USER` /
-     `DEMO_CONTROL_PASSWORD` in `.env`.
+     `DEMO_CONTROL_PASSWORD` in `.env`, plus the field users (see Field app below).
    - `.\.venv\Scripts\python.exe manage.py compute_risk` scores today's risk from live rainfall.
 2. Double-click `scripts\start-dev.cmd`. It opens tabs for the backend, worker, beat, **simulator** and frontend.
 3. Open http://localhost:5173, choose **Control-room sign in** (top right), then **Start** in the bottom bar.
@@ -136,11 +136,43 @@ Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus D
 |---|---|
 | 1 | 16 simulated convoys run on NH-10 and every section is open |
 | 2 | The IMD heavy-rain warning comes in and the gorge sections go HIGH risk, with reasons |
-| 3 | A field report blocks Melli – Rangpo. Affected trucks reroute in about 1 s, and trucks already on that stretch back out the way they came |
-| 4 | A Bailey bridge on the detour is limited to 10 t, so heavy trucks reroute or hold while light trucks continue |
-| 5 | One lane is cleared: held trucks resume, and trucks on detours switch back to the faster road |
-| 6 | The road fully reopens |
+| 3 | A field officer reports a landslide near Melli. One unverified report doesn't close the road; the control room is alerted |
+| 4 | A second officer confirms it: verified, Melli – Rangpo closes, and affected trucks reroute in about 1 s. Trucks already on that stretch back out the way they came |
+| 5 | A Bailey bridge on the detour is limited to 10 t, so heavy trucks reroute or hold while light trucks continue |
+| 6 | One lane is cleared: held trucks resume, and trucks on detours switch back to the faster road |
+| 7 | The road fully reopens and the disruption is closed |
 
+`manage.py demo_reset` puts everything back to a clean start (all roads open, no incidents, baseline traffic).
+The full presenter guide, with a click-by-click script and likely questions, is
+[docs/presentation/PRESENTING.md](docs/presentation/PRESENTING.md). The slides are
+[docs/presentation/NER-Control-Tower.pptx](docs/presentation/NER-Control-Tower.pptx).
+
+## Field app (Phase 5)
+
+http://localhost:5173/field is an installable, offline-first web app for field officers and drivers:
+- **Report:** type, photo and location (GPS, or tap the map). It works with no signal: reports wait on the device
+  (IndexedDB) and sync exactly once when the network returns.
+- **My reports:** each report's journey: queued, sent, awaiting verification, verified, cleared.
+- **Driver:** pick a truck and get its reroute and hold alerts live, in English or Hindi.
+
+`manage.py seed_demo` creates the users:
+- `officer1` and `officer2` (field officers) and `driver1`;
+- their password is `DEMO_FIELD_PASSWORD` from `.env`, or the control-room password if that isn't set.
+
+One report never closes a road. Two independent officers verify a disruption automatically; otherwise the control
+room verifies, clears or dismisses it in the Control Tower's **Incident** panel.
+
+**On a phone:**
+1. Run `npm.cmd run dev:lan` in `frontend` (instead of `npm run dev`) and allow Node through Windows Firewall on
+   Private networks.
+2. Open `http://<laptop-IP>:5173/field` in Chrome on the same Wi-Fi.
+3. Browsers only allow offline apps, GPS and Background Sync on secure origins. Over plain http, add the address
+   to `chrome://flags/#unsafely-treat-insecure-origin-as-secure` and relaunch Chrome. Alternatively, connect the
+   phone by USB and run `adb reverse tcp:5173 tcp:5173`, so the phone can use `http://localhost:5173/field`.
+
+`scripts\e2e_field.py` runs the whole Phase 5 gate in Edge:
+- an offline report, a restart with no network, sync exactly once, and no duplicate on re-sync;
+- the two-report rule, the Control Tower panel, and the Hindi driver alert.
 **Presenter keys:**
 
 | Key | Action |
