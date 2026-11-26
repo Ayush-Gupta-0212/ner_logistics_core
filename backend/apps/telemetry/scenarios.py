@@ -6,7 +6,7 @@ with the scenario name so reset() can remove exactly what the scenario created.
 
 Step action types:
   status: {section, status, reason?, max_weight_t?, one_lane?, source?}   road status via apply_status_event
-  rain:   {sections: [...] | "all", past_72h_mm, next_24h_mm?, soil_moisture?}   then risk is re-scored
+  rain:   {sections: [...] | "all", past_72h_mm, next_24h_mm?, past_30d_mm?, soil_moisture?}   then risk is re-scored
   alert:  {severity, text}                                                 pushed to the alert feed
   camera: {name}                                                           tells screens to fly to a bookmark
   speed:  {speed}                                                          simulation speed (sim s per real s)
@@ -135,7 +135,7 @@ def apply_step(data: dict, index: int, actor=None):
                     section=section, source=WeatherSample.Source.SCENARIO, scenario=name, observed_at=now,
                     rain_past_72h_mm=action["past_72h_mm"], rain_next_24h_mm=action.get("next_24h_mm", 0),
                     rain_next_72h_mm=action.get("next_72h_mm", action.get("next_24h_mm", 0)),
-                    soil_moisture=action.get("soil_moisture"),
+                    soil_moisture=action.get("soil_moisture"), rain_past_30d_mm=action.get("past_30d_mm"),
                 )
         elif kind == "alert":
             publish("alert.raised", {"alert_id": f"scenario-{next_seq()}", "severity": action.get("severity", "INFO"),

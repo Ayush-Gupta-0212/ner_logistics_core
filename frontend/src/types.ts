@@ -39,6 +39,7 @@ export interface SectionProps {
   risk_score: number | null;
   risk_level: RiskLevel | null;
   risk_factors: string[];
+  risk_model?: string | null;
 }
 
 export interface SectionFeature {

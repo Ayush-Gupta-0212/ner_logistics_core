@@ -82,7 +82,11 @@ function SectionDetail({ id, onLogin }: { id: number; onLogin: () => void }) {
             <li key={f}>{f}</li>
           ))}
         </ul>
-        <p className="mt-1 text-[10px] text-slate-500">Advisory only (risk v0 heuristic): it never closes a road by itself.</p>
+        <p className="mt-1 text-[10px] text-slate-500">
+          {p.risk_model?.startsWith("v1")
+            ? `Trained model (${p.risk_model}): score = riskier than this share of monsoon days on record. Advisory only: it never closes a road.`
+            : "Advisory only (risk v0 heuristic): it never closes a road by itself."}
+        </p>
       </div>
 
       <div className="mt-3">

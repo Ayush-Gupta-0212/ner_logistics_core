@@ -15,3 +15,5 @@ PyYAML==6.0.4
 numpy==2.5.5
 scipy==1.18.1
 Pillow==13.0.0
+lightgbm==4.7.0  # risk v1 (apps/risk_engine/ml.py)
+scikit-learn==1.9.1  # risk v1 evaluation (manage.py train_risk)

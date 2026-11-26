@@ -59,7 +59,7 @@ function handle(msg: Envelope<any>) {
       let newlyHigh = 0;
       for (const r of p.sections as { section_id: number; score: number; level: RiskLevel; factors: string[] }[]) {
         if (r.level === "HIGH" && before.get(r.section_id) !== "HIGH") newlyHigh += 1;
-        store.updateSection(r.section_id, { risk_score: r.score, risk_level: r.level, risk_factors: r.factors });
+        store.updateSection(r.section_id, { risk_score: r.score, risk_level: r.level, risk_factors: r.factors, risk_model: p.model_version });
       }
       if (newlyHigh) store.addAlert("WARNING", `Risk model: ${newlyHigh} section(s) now HIGH disruption risk`);
       break;

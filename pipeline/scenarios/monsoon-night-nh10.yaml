@@ -46,8 +46,8 @@ steps:
   - title: "IMD warning: very heavy rain over the Teesta valley"
     narration: "The risk model flags the gorge sections before anything happens, and says why."
     actions:
-      - {type: rain, sections: [nh10-s01, nh10-s02, nh10-s03, nh10-s04, nh10-s05], past_72h_mm: 175, next_24h_mm: 120, soil_moisture: 0.46}
-      - {type: rain, sections: [nh10-s06, nh10-s07, nh717a-s01, nh717a-s02, nh717a-s03, nh717a-s04, nh717a-s05, nh717a-s06], past_72h_mm: 70, next_24h_mm: 45, soil_moisture: 0.36}
+      - {type: rain, sections: [nh10-s01, nh10-s02, nh10-s03, nh10-s04, nh10-s05], past_72h_mm: 175, next_24h_mm: 120, past_30d_mm: 520, soil_moisture: 0.46}
+      - {type: rain, sections: [nh10-s06, nh10-s07, nh717a-s01, nh717a-s02, nh717a-s03, nh717a-s04, nh717a-s05, nh717a-s06], past_72h_mm: 70, next_24h_mm: 45, past_30d_mm: 330, soil_moisture: 0.36}
       - {type: alert, severity: WARNING, text: "IMD orange alert (simulated): very heavy rainfall over Darjeeling, Kalimpong and East Sikkim"}
       - {type: camera, name: gorge}
 

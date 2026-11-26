@@ -7,7 +7,10 @@ ratio against a fixed reference (so scores don't shift when other sections chang
   bends  = length-weighted heading change / 400 deg per km                         (cap 1.5)
   relief = highest minus lowest point of the section / 800 m                       (cap 1.5)
   soil   = (top-soil moisture - 0.25) / 0.2 m3/m3                                  (0..1.5)
-Levels: LOW < 0.3 <= MEDIUM < 0.7 <= HIGH. The weights are hand-set, not trained (that is risk v1, Phase 6).
+Levels: LOW < 0.3 <= MEDIUM < 0.7 <= HIGH. The weights are hand-set, not trained.
+
+Risk v1 (Phase 6, apps/risk_engine/ml.py) is a trained model. compute_risk uses it when its artifact exists and it beat v0
+on held-out years (pipeline/models/risk_v1.json says `shipped`); otherwise v0. See docs/model_card_risk_v1.md.
 Risk is advisory: it raises alerts and can be shown on routes, but never changes road status by itself.
 """
 
@@ -79,7 +82,7 @@ def fetch_open_meteo(sections, *, log=print) -> int:
             "latitude": ",".join(f"{p.y:.4f}" for p in mids),
             "longitude": ",".join(f"{p.x:.4f}" for p in mids),
             "hourly": "precipitation,soil_moisture_0_to_1cm",
-            "past_days": 3,
+            "past_days": 31,  # 30-day antecedent rain is a risk v1 input
             "forecast_days": 3,
             "timezone": "GMT",
         }
@@ -97,11 +100,13 @@ def fetch_open_meteo(sections, *, log=print) -> int:
             past = sum(r for t, r in zip(times, rain) if now - timedelta(hours=72) <= t <= now)
             next24 = sum(r for t, r in zip(times, rain) if now < t <= now + timedelta(hours=24))
             next72 = sum(r for t, r in zip(times, rain) if now < t <= now + timedelta(hours=72))
+            past30 = sum(r for t, r in zip(times, rain) if now - timedelta(days=30) <= t <= now)
             current_soil = next((s for t, s in sorted(zip(times, soil), key=lambda x: abs((x[0] - now).total_seconds()))
                                  if s is not None), None)
             WeatherSample.objects.create(
                 section=section, source=WeatherSample.Source.OPEN_METEO, observed_at=now,
                 rain_past_72h_mm=round(past, 1), rain_next_24h_mm=round(next24, 1), rain_next_72h_mm=round(next72, 1),
+                rain_past_30d_mm=round(past30, 1),
                 soil_moisture=current_soil,
             )
             stored += 1
@@ -139,6 +144,24 @@ def score_section(terrain: dict, weather: WeatherSample | None) -> tuple[float, 
     return score, factors, inputs
 
 
+def score_section_v1(model, terrain: dict, weather: WeatherSample | None, past_landslides: int):
+    """Risk v1: percentile index (0..1) among monsoon section-days on record, level, and the top reasons."""
+    from . import ml
+
+    features = {
+        "rain_past_72h_mm": weather.rain_past_72h_mm if weather else 0.0,
+        "rain_next_24h_mm": weather.rain_next_24h_mm if weather else 0.0,
+        "rain_past_30d_mm": weather.rain_past_30d_mm if weather else None,
+        **terrain,
+        "past_landslides": past_landslides,
+    }
+    prob, index, contributions = model.explain(features)
+    factors = [p for f, c in contributions if c > 0.05 and (p := ml.phrase(f, features))][:3]
+    inputs = {**{k: (round(v, 1) if isinstance(v, float) else v) for k, v in features.items()},
+              "model_probability": round(prob, 5), "contributions": {f: round(c, 3) for f, c in contributions}}
+    return index, ml.level_for_index(index), factors, inputs
+
+
 @transaction.atomic
 def compute_risk(corridor_id: int | None = None, *, scenario: str = "", log=print) -> list[SectionRisk]:
     """Score every section from the latest weather and the network terrain; publish risk.updated."""
@@ -149,21 +172,30 @@ def compute_risk(corridor_id: int | None = None, *, scenario: str = "", log=prin
         sections = sections.filter(corridor_id=corridor_id)
     terrain = terrain_features(corridor_id)
     weather = latest_weather(s.id for s in sections)
+    from . import ml
+
+    model = ml.shipped_model()
+    history = ml.nearby_history() if model else {}
     now = timezone.now()
     risks = []
     for section in sections:
         t = terrain.get(section.id, {"grade_p90_pct": 0, "bend_deg_per_km": 0, "relief_m": 0})
-        score, factors, inputs = score_section(t, weather.get(section.id))
+        if model:
+            score, level, factors, inputs = score_section_v1(model, t, weather.get(section.id), len(history.get(section.id, [])))
+            version = model.version
+        else:
+            score, factors, inputs = score_section(t, weather.get(section.id))
+            level, version = level_for(score), MODEL_VERSION
         risks.append(SectionRisk(
-            section=section, valid_at=now, score=round(score, 3), level=level_for(score), factors=factors,
-            inputs=inputs, model_version=MODEL_VERSION, scenario=scenario,
+            section=section, valid_at=now, score=round(score, 3), level=level, factors=factors,
+            inputs=inputs, model_version=version, scenario=scenario,
         ))
     SectionRisk.objects.bulk_create(risks)
     high = [r for r in risks if r.level == SectionRisk.Level.HIGH]
     log(f"  scored {len(risks)} section(s): {len(high)} high")
     publish_on_commit("risk.updated", {
         "valid_at": now.isoformat(),
-        "model_version": MODEL_VERSION,
+        "model_version": risks[0].model_version if risks else MODEL_VERSION,
         "sections": [{"section_id": r.section_id, "score": r.score, "level": r.level, "factors": r.factors} for r in risks],
     })
     return risks
@@ -182,3 +214,4 @@ def attach_risk(features: list[dict]) -> None:
         f["properties"]["risk_level"] = r.level if r else None
         f["properties"]["risk_factors"] = r.factors if r else []
         f["properties"]["risk_valid_at"] = r.valid_at.isoformat() if r else None
+        f["properties"]["risk_model"] = r.model_version if r else None
