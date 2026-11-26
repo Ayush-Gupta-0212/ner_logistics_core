@@ -126,6 +126,12 @@ class CorridorGraph:
         self.pair_key = self.pair_from * max(n, 1) + self.pair_to  # sorted, for arc lookup by (from, to)
         self.n = n
         self.edge_pos = {int(e): i for i, e in enumerate(self.edge_ids)}
+        # Each edge's forward (source -> target) and reverse arc, -1 where that direction is one-way closed.
+        self.edge_fwd_arc = np.full(m, -1, dtype=np.int64)
+        self.edge_rev_arc = np.full(m, -1, dtype=np.int64)
+        k = np.arange(len(order))
+        self.edge_fwd_arc[self.arc_edge[self.arc_fwd]] = k[self.arc_fwd]
+        self.edge_rev_arc[self.arc_edge[~self.arc_fwd]] = k[~self.arc_fwd]
 
     # ------------------------------------------------------------------ per-request overlay
     def overlay(self, weight_t: float, extra_blocked_sections=()) -> Overlay:
@@ -224,6 +230,22 @@ class CorridorGraph:
         for i in np.flatnonzero(self.pair_end[p] - arcs > 1):
             arcs[i] += np.argmin(ov.cost[arcs[i]:self.pair_end[p[i]]])
         return (nodes, arcs.tolist(), float(dist[target])), dist
+
+    def path_cost(self, ov: Overlay, from_vertex_ids, edge_ids) -> float:
+        """Seconds to drive a given path (each edge entered at its from-vertex) under this overlay; inf if any
+        part of it is unusable now or isn't in the graph."""
+        if not len(edge_ids):
+            return 0.0
+        idx = np.array([self.edge_pos.get(int(e), -1) for e in edge_ids], dtype=np.int64)
+        if (idx < 0).any():
+            return math.inf
+        start = np.searchsorted(self.node_ids, np.asarray(from_vertex_ids, dtype=np.int64)).clip(0, max(self.n - 1, 0))
+        fwd, rev = self.edge_fwd_arc[idx], self.edge_rev_arc[idx]
+        use_fwd = (fwd >= 0) & (self.arc_from[fwd] == start)
+        use_rev = (rev >= 0) & (self.arc_from[rev] == start)
+        if not (use_fwd | use_rev).all():
+            return math.inf
+        return float(np.sum(ov.cost[np.where(use_fwd, fwd, rev)]))
 
     def geometry(self, arcs) -> dict:
         """The path as one LineString (simplified edge geometries, each in travel direction, joined end to end)."""

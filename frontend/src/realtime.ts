@@ -1,5 +1,6 @@
 // WebSocket client for /ws/control-tower/ (docs/contracts/ws-events.md): snapshot first, then deltas by seq.
 
+import { hm } from "./format";
 import { useStore } from "./store";
 import type { CameraView, Envelope, RiskLevel, SectionProps, Severity, TripFix } from "./types";
 
@@ -68,8 +69,14 @@ function handle(msg: Envelope<any>) {
       store.set({ speed: p.speed });
       break;
     case "trip.rerouted": {
-      const delta = p.delta_min >= 0 ? `+${Math.round(p.delta_min)}` : `${Math.round(p.delta_min)}`;
-      store.addAlert("INFO", `${p.label} rerouted (${delta} min) around ${p.reason}`, { tripIds: [p.trip_id] });
+      const delta = p.delta_min >= 0 ? `+${Math.round(p.delta_min)}` : `−${Math.abs(Math.round(p.delta_min))}`;
+      const text =
+        p.kind === "resumed"
+          ? `${p.label} resumed: a road is open again (ETA ${hm(p.eta_min)})`
+          : p.kind === "faster"
+            ? `${p.label} back on a faster road${p.reason ? ` via ${p.reason}` : ""} (${delta} min)`
+            : `${p.label} rerouted (${delta} min) around ${p.reason || "a closed road"}`;
+      store.addAlert("INFO", text, { tripIds: [p.trip_id] });
       const sel = store.selection;
       if (sel?.kind === "trip" && sel.id === p.trip_id) store.set({ tripRoute: p.route });
       break;
@@ -82,7 +89,7 @@ function handle(msg: Envelope<any>) {
     case "alert.raised":
       store.addAlert(p.severity as Severity, p.text, { tripIds: p.trip_ids, sectionId: p.section_id });
       if (typeof p.text === "string" && p.text.startsWith("Rerouted")) {
-        store.set({ lastReroute: { text: p.text, ts: new Date().toISOString() } });
+        store.set({ lastReroute: { text: p.kpi ?? p.text.replace("Rerouted ", ""), ts: new Date().toISOString() } });
       }
       break;
     case "scenario.tick":

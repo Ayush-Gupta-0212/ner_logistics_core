@@ -322,6 +322,12 @@ def plan_route(
     return done("OK", routes=routes, **ends)
 
 
+def path_seconds(corridor, from_vertex_ids, edge_ids, *, vehicle: str = DEFAULT_VEHICLE) -> float:
+    """Travel time of an existing path under current road status for this vehicle (inf if it is now unusable)."""
+    g = graph_for(corridor)
+    return g.path_cost(g.overlay(VEHICLES[vehicle]["weight_t"]), from_vertex_ids, edge_ids)
+
+
 def _overlap(g, a: PlannedRoute, b: PlannedRoute) -> float:
     shared = set(a.edge_ids) & set(b.edge_ids)
     if not shared or not a.distance_km:

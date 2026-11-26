@@ -56,6 +56,30 @@ def test_block_reroutes_only_affected_trucks(sim, mini):
 
 
 @needs_osm2pgrouting
+def test_reopened_road_brings_detoured_trucks_back(sim, mini):
+    sim.load(fleet())
+    light, heavy = trip(sim, "LIGHT-AC"), trip(sim, "HEAVY-AC")
+    bridge_edge = RoadEdge.objects.get(corridor=mini, osm_id=102).id
+    sim.advance(5)
+    bridge_section = CorridorSection.objects.get(corridor=mini, slug="nh99-s02")
+    apply_status_event(bridge_section, RoadStatus.BLOCKED, source=StatusEvent.Source.CONTROL_ROOM)
+    sim.check_status()
+    detour = next(p for t, p in sim.events if t == "trip.rerouted" and p["label"] == "LIGHT-AC")
+    assert detour["kind"] == "detour" and detour["reason"] == bridge_section.name
+    assert bridge_edge not in [l.edge_id for l in light.legs]
+
+    sim.events.clear()
+    apply_status_event(bridge_section, RoadStatus.OPEN, source=StatusEvent.Source.CONTROL_ROOM)
+    sim.check_status()
+    back = next(p for t, p in sim.events if t == "trip.rerouted" and p["label"] == "LIGHT-AC")
+    assert back["kind"] == "faster" and back["delta_min"] < 0 and back["reason"] == bridge_section.name
+    assert bridge_edge in [l.edge_id for l in light.legs]
+    assert not any(t == "trip.rerouted" and p["label"] == "HEAVY-AC" for t, p in sim.events)  # 16 t: bridge still too weak
+    assert heavy.state == Trip.State.EN_ROUTE
+    assert any(t == "alert.raised" and "onto reopened roads" in p["text"] for t, p in sim.events)
+
+
+@needs_osm2pgrouting
 def test_cut_off_truck_holds_then_resumes(sim, mini):
     sim.load(fleet())
     sim.advance(5)
@@ -70,6 +94,8 @@ def test_cut_off_truck_holds_then_resumes(sim, mini):
     apply_status_event(sections["nh98-s01"], RoadStatus.OPEN, source=StatusEvent.Source.CONTROL_ROOM)
     sim.check_status()
     assert light.state == Trip.State.REROUTED
+    resumed = [p for t, p in sim.events if t == "trip.rerouted" and p["label"] == "LIGHT-AC"]
+    assert resumed[-1]["kind"] == "resumed"
 
 
 @needs_osm2pgrouting

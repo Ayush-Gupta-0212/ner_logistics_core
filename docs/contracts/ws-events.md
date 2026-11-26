@@ -54,7 +54,7 @@ Every message from the server has the same shape:
 | `disruption.verified` | `disruption_id`, `verified_by`, `confidence` | Corroboration or a control-room user verifies it |
 | `disruption.cleared` | `disruption_id`, `cleared_at` | The road is reported or marked clear |
 | `trip.positions` | `fixes`: list of `{trip_id, lon, lat, heading, speed_kmh, progress, last_seen, predicted}` | Every second while trips move |
-| `trip.rerouted` | `trip_id`, `old_route_id`, `new_route` (geometry), `eta_min`, `delta_min`, `reason`, `compute_ms` | A status change forces a new route |
+| `trip.rerouted` | `trip_id`, `label`, `kind` (`detour`: a road ahead closed · `resumed`: a holding truck can move again · `faster`: a road opened and a clearly faster route exists), `route` (geometry), `eta_min`, `delta_min`, `reason` (the closed section for `detour`, the newly used sections for `faster`), `delay_avoided_min`, `compute_ms` | A status change gives a truck a new route |
 | `trip.stranded` | `trip_id`, `staging_point`, `reason` | No route to the destination exists |
 | `risk.updated` | `valid_at`, `model_version`, `sections`: list of `{section_id, score, level}` | A risk run finishes |
 | `access.updated` | `cut_off_settlements`, `cut_off_population`, `cut_off_facilities`, `changed_settlement_ids` | Accessibility is recomputed after a status change |

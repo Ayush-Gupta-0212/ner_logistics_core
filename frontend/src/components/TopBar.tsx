@@ -66,9 +66,9 @@ export default function TopBar({ onLogin }: { onLogin: () => void }) {
           label="delay avoided"
           value={delayAvoided ? hm(delayAvoided) : "–"}
           tone="text-cyan-300"
-          hint="Time trucks would have wasted driving to a closure and back, saved by rerouting early"
+          hint="Time trucks would have lost without live road status: driving to a closure and back, or staying on a detour after the road reopened"
         />
-        {lastReroute && <Kpi label="last reroute" value={lastReroute.text.replace("Rerouted ", "")} tone="text-cyan-200" />}
+        {lastReroute && <Kpi label="last reroute" value={lastReroute.text} tone="text-cyan-200" />}
       </div>
 
       <div className={`${panel} pointer-events-auto px-4 py-2 text-right`}>

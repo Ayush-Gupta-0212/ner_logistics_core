@@ -138,7 +138,7 @@ Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus D
 | 2 | The IMD heavy-rain warning comes in and the gorge sections go HIGH risk, with reasons |
 | 3 | A field report blocks Melli – Rangpo. Affected trucks reroute in about 1 s, and trucks already on that stretch back out the way they came |
 | 4 | A Bailey bridge on the detour is limited to 10 t, so heavy trucks reroute or hold while light trucks continue |
-| 5 | One lane is cleared and held trucks resume |
+| 5 | One lane is cleared: held trucks resume, and trucks on detours switch back to the faster road |
 | 6 | The road fully reopens |
 
 **Presenter keys:**

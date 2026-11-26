@@ -476,11 +476,13 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
 ### P4 · Live operations: simulator, WebSocket, auto-reroute (2–3 days) · Realtime + Backend · ✅ done 2026-11-26
 > **Results** (`tests/test_simulator.py`, 28 backend tests passing):
 > - **Simulator process:** SimClock, road-snapped movement on edge travel times, GPS noise, dead zones with last-seen ghosts and buffered-fix flush.
-> - **Auto-reroute:** status changes reroute only the trucks whose remaining route crosses the closure, starting from the next junction. A truck inside the closed section backs out the way it came, to where it entered. A truck with no open route holds with a staging point and resumes when a road opens. Delay avoided is tracked per truck.
+> - **Auto-reroute:** status changes reroute only the trucks whose remaining route crosses the closure, starting from the next junction. A truck inside the closed section backs out the way it came, to where it entered. A truck with no open route holds with a staging point and resumes when a road opens. When a road opens or eases, trucks on detours switch back if it saves at least 2 min and 10% of the remaining time. Delay avoided is tracked per truck: time lost driving to a closure and back, plus time saved by leaving a detour as soon as the road reopens.
 > - **Realtime:** a control-tower WebSocket with seq gap detection and snapshot resync.
 > - **Scenario engine:** YAML scenarios (baseline traffic plus "Monsoon Night on NH-10"), presenter hotkeys, and reset back to the baseline fleet.
 >
 > **Measured in the browser** (final run): after the landslide, **10 trucks rerouted in 0.86 s with 0 holding**, including 3 that backed out of the closed section. 3 heavy trucks rerouted in 1.63 s after the bridge limit.
+>
+> **Re-run on the in-memory routing engine** (2026-11-26, two full runs, same results): landslide **10 trucks in 0.53-0.56 s**; bridge limit 3 rerouted + 3 holding in 0.20 s; one lane open: 3 held trucks resume in 0.11 s and **7 detoured trucks switch back onto Melli – Rangpo in 0.40 s, saving about 20 h**. Before this fix, trucks stayed on their detours after the road reopened.
 >
 > **Windows finding:** use `127.0.0.1`, not `localhost`, for Redis. With `localhost` every connection waited about 2 s for IPv6 to fail first.
 >

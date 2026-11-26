@@ -2,10 +2,10 @@
 
 Runs as its own process (python manage.py run_simulator). Every real second it:
 1. picks up commands from the API (load a fleet, change speed) via the cache;
-2. notices road status changes (any SectionStatus change) and reroutes only the trucks whose remaining route
-   now crosses a closed road or a weight limit they exceed. Rerouting starts at the next junction ahead, so a
-   truck never U-turns mid-road. A truck with no open route holds at the end of its current road and retries
-   when anything changes;
+2. notices road status changes (any SectionStatus change) and reroutes the trucks whose remaining route now
+   crosses a closed road or a weight limit they exceed. Rerouting starts at the next junction ahead, so a truck
+   never U-turns mid-road. A truck with no open route holds at the end of its current road and retries when
+   anything changes. When a road opens or eases, trucks on detours switch back if that is clearly faster;
 3. moves every truck along its route by `speed` simulated seconds (edge travel times from the cost model);
 4. publishes `trip.positions` (with GPS noise; trucks inside a telecom dead zone go silent and show as
    last-seen ghosts, then flush their buffered fixes when back in coverage) and caches the state for
@@ -32,7 +32,7 @@ from django.utils import timezone
 from apps.core.realtime import CONTROL_TOWER_GROUP, envelope, next_seq
 from apps.gis_network.models import Corridor, CorridorSection, RoadStatus, SectionStatus
 from apps.gis_network.network_build.spec import load_spec
-from apps.gis_network.routing import EDGE, STATUS, VEHICLES, plan_route, status_factor_sql
+from apps.gis_network.routing import EDGE, STATUS, VEHICLES, path_seconds, plan_route, status_factor_sql
 
 from .models import Trip
 from .state import COMMAND_KEY, ROUTE_KEY, STATE_KEY
@@ -44,6 +44,14 @@ DEFAULT_SPEED = 60  # simulated seconds per real second
 GPS_SIGMA_M = 8
 RESPAWN_PAUSE_MIN = 20
 M_PER_DEG_LAT = 110_540
+# A truck switches to a faster route after a road opens only if it saves at least this much (no flip-flopping).
+FASTER_MIN_SAVING_S = 120
+FASTER_MIN_SAVING_SHARE = 0.1
+
+
+def _hm(minutes: float) -> str:
+    m = max(0, round(minutes))
+    return f"{m // 60} h {m % 60:02d} min" if m >= 60 else f"{m} min"
 
 
 def _metres(x1, y1, x2, y2) -> float:
@@ -160,6 +168,8 @@ class Simulator:
         self.status_signature = None
         self.command_nonce = None
         self.rng = random.Random(26002)
+        self._section_names: dict[int, str] = {}
+        self.section_state: dict[int, tuple] = {}  # section id -> (status, max_weight_t, one_lane) at the last check
 
     # ------------------------------------------------------------------ plumbing
     def publish(self, event_type: str, payload: dict):
@@ -248,6 +258,7 @@ class Simulator:
             if (head_start := -min(0, item.get("depart_min", 0)) * 60) > 0 and sim.state == Trip.State.EN_ROUTE:
                 self.move(sim, head_start)
         self.status_signature = self.current_status_signature()
+        self.section_state = self.section_states()
         self.log(f"loaded {len(self.trips)} trip(s) for {self.scenario or 'baseline'} at x{self.speed}")
 
     def plan(self, sim: SimTrip):
@@ -271,6 +282,18 @@ class Simulator:
         cache.set(ROUTE_KEY.format(trip_id=sim.trip.id), {"type": "LineString", "coordinates": coords}, 6 * 3600)
 
     # ------------------------------------------------------------------ road status -> reroute
+    def section_name(self, section_id: int | None) -> str:
+        if section_id is None:
+            return ""
+        if section_id not in self._section_names:
+            self._section_names[section_id] = (
+                CorridorSection.objects.filter(id=section_id).values_list("name", flat=True).first() or "")
+        return self._section_names[section_id]
+
+    @staticmethod
+    def section_states() -> dict[int, tuple]:
+        return {sid: tuple(rest) for sid, *rest in SectionStatus.objects.values_list("section_id", "status", "max_weight_t", "one_lane")}
+
     @staticmethod
     def current_status_signature():
         with connection.cursor() as cur:
@@ -292,8 +315,12 @@ class Simulator:
         if signature == self.status_signature:
             return
         self.status_signature = signature
+        states = self.section_states()
+        changed = {sid for sid in states.keys() | self.section_state.keys() if states.get(sid) != self.section_state.get(sid)}
+        self.section_state = states
+        # 1. Trucks whose road ahead just closed (or that are holding) get a new route or hold.
         started = time.perf_counter()
-        closed_cache, rerouted, holding = {}, [], []
+        closed_cache, rerouted, holding, handled = {}, [], [], set()
         for sim in list(self.trips.values()):
             if sim.state not in (Trip.State.EN_ROUTE, Trip.State.REROUTED, Trip.State.HOLDING):
                 continue
@@ -308,14 +335,68 @@ class Simulator:
             blocked_at = next((i for i, leg in enumerate(ahead) if leg.edge_id in closed), None)
             if sim.state != Trip.State.HOLDING and blocked_at is None and not turned:
                 continue
+            handled.add(sim.trip.id)
             result = self.reroute(sim, ahead, blocked_at, turned_back=turned)
             (rerouted if result == "rerouted" else holding if result == "holding" else []).append(sim)
         if rerouted or holding:
             elapsed = time.perf_counter() - started
-            text = f"Rerouted {len(rerouted)} truck(s) in {elapsed:.2f} s" + (f"; {len(holding)} holding" if holding else "")
+            kpi = f"{len(rerouted)} truck(s) in {elapsed:.2f} s" + (f"; {len(holding)} holding" if holding else "")
+            text = f"Rerouted {kpi}"
             self.publish("alert.raised", {"alert_id": f"reroute-{next_seq()}", "severity": "INFO" if not holding else "WARNING",
-                                          "text": text, "trip_ids": [s.trip.id for s in rerouted + holding]})
+                                          "text": text, "kpi": kpi, "trip_ids": [s.trip.id for s in rerouted + holding]})
             self.log(text)
+
+        # 2. Everyone else: if a road opened or eased, take a clearly faster route from the next junction.
+        started = time.perf_counter()
+        faster, saved = [], 0.0
+        for sim in list(self.trips.values()):
+            if sim.state in (Trip.State.EN_ROUTE, Trip.State.REROUTED) and sim.trip.id not in handled:
+                if gain := self.take_faster_route(sim, changed):
+                    faster.append(sim)
+                    saved += gain
+        if faster:
+            elapsed = time.perf_counter() - started
+            kpi = f"{len(faster)} truck(s) in {elapsed:.2f} s"
+            text = f"Rerouted {len(faster)} truck(s) onto reopened roads in {elapsed:.2f} s, saving {_hm(saved / 60)}"
+            self.publish("alert.raised", {"alert_id": f"reroute-{next_seq()}", "severity": "INFO", "text": text, "kpi": kpi,
+                                          "trip_ids": [s.trip.id for s in faster]})
+            self.log(text)
+
+    def take_faster_route(self, sim: SimTrip, changed=frozenset()) -> float:
+        """Switch to a clearly faster route from the next junction, if a road has opened or eased.
+        Returns the seconds saved (0 when the truck stays on its route)."""
+        current = sim.legs[sim.leg_idx] if sim.legs else None
+        ahead = sim.legs[sim.leg_idx + 1:]
+        if not current or not ahead:
+            return 0.0
+        vehicle = sim.trip.vehicle
+        old = path_seconds(sim.corridor, [leg.node for leg in ahead], [leg.edge_id for leg in ahead], vehicle=vehicle)
+        x, y, _ = sim.position()
+        plan = plan_route(sim.corridor, (x, y), sim.destination, vehicle=vehicle, from_vertex=current.next_node)
+        if plan.status != "OK" or not plan.routes:
+            return 0.0
+        route = plan.routes[0]
+        new = route.eta_min * 60
+        if route.edge_ids == [leg.edge_id for leg in ahead] or old - new < max(FASTER_MIN_SAVING_S, FASTER_MIN_SAVING_SHARE * old):
+            return 0.0
+        # Name the road that made the difference: sections on the new route whose status just changed.
+        old_sections = {leg.section_id for leg in ahead}
+        via = [s["name"] for s in route.segments if s["section_id"] in changed] or [
+            s["name"] for s in route.segments if s["section_id"] not in old_sections][:1]
+        sim.legs, sim.leg_idx = [current] + legs_for(route.nodes, route.edge_ids), 0
+        sim.state = sim.trip.state = Trip.State.REROUTED
+        sim.trip.reroutes += 1
+        # Without the control tower the driver would not know the road had reopened and would stay on the detour.
+        sim.trip.delay_avoided_min += round((old - new) / 60, 1)
+        sim.trip.save(update_fields=["state", "reroutes", "delay_avoided_min", "updated_at"])
+        self.cache_route(sim)
+        self.publish("trip.rerouted", {
+            "trip_id": sim.trip.id, "label": sim.trip.label, "kind": "faster", "reason": ", ".join(via),
+            "eta_min": round(sim.remaining_secs() / 60, 1), "delta_min": round((new - old) / 60, 1),
+            "delay_avoided_min": round((old - new) / 60, 1), "compute_ms": plan.compute_ms,
+            "route": {"type": "LineString", "coordinates": [c for leg in sim.legs for c in leg.coords]},
+        })
+        return old - new
 
     @staticmethod
     def turn_back(sim: SimTrip, closed: set):
@@ -361,9 +442,12 @@ class Simulator:
             sim.trip.save(update_fields=["state", "reroutes", "delay_avoided_min", "updated_at"])
             self.cache_route(sim)
             new_remaining = sim.remaining_secs()
-            blocked_names = ", ".join(plan.blocked_sections) or "status change"
+            # The reason is the closed road this truck actually ran into (a block, or a weight limit it exceeds).
+            closed_leg = keep[0] if turned_back and keep else (ahead[blocked_at] if blocked_at is not None else None)
+            reason = self.section_name(closed_leg.section_id) if closed_leg else ""
             self.publish("trip.rerouted", {
-                "trip_id": sim.trip.id, "label": sim.trip.label, "reason": f"resumed after {blocked_names}" if was_holding else blocked_names,
+                "trip_id": sim.trip.id, "label": sim.trip.label, "kind": "resumed" if was_holding else "detour",
+                "reason": reason or ", ".join(plan.blocked_sections),
                 "eta_min": round(new_remaining / 60, 1), "delta_min": round((new_remaining - old_remaining) / 60, 1),
                 "delay_avoided_min": round(wasted / 60, 1), "compute_ms": plan.compute_ms,
                 "route": {"type": "LineString", "coordinates": [c for leg in sim.legs for c in leg.coords]},
