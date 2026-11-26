@@ -12,7 +12,7 @@ const { applyTheme } = require("./apply_theme.js");
 
 const OUT = path.resolve(__dirname, "../../docs/presentation/NER-Control-Tower.pptx");
 const IMG = (name) => path.join(__dirname, "img", `${name}.jpg`);
-const TESTS = process.env.DECK_TESTS || "40";
+const TESTS = process.env.DECK_TESTS || "48";
 
 const THEME = {
   name: "NER Control Tower",
@@ -142,7 +142,7 @@ pres.addSection({ title: "The system" });
   s.addText("Live demo: Monsoon Night on NH-10", { placeholder: "title" });
   const steps = [
     ["Evening traffic", "16 convoys on NH-10, every section open", STATUS.open],
-    ["Heavy-rain alert", "8 gorge sections jump to HIGH risk, with reasons", STATUS.restricted],
+    ["Heavy-rain alert", "Gorge sections flagged HIGH, Melli – Rangpo among them", STATUS.restricted],
     ["First field report", "Landslide at Melli: unverified, so the road stays open", STATUS.restricted],
     ["Second officer confirms", "Verified, road closed; about 10 trucks rerouted in under a second", STATUS.blocked],
     ["10 t Bailey bridge", "Heavy trucks reroute or hold at a staging point", STATUS.restricted],
@@ -201,21 +201,27 @@ pres.addSection({ title: "The system" });
 {
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "The system" });
   s.addText("Risk is flagged early, with its reasons", { placeholder: "title" });
-  card(s, 0.6, 1.6, 5.0, 1.15, { name: "formula card" });
-  s.addText(
-    [
-      { text: "risk = σ( ", options: { color: C.accent5 } },
-      { text: "rain 72 h + forecast 24 h + soil moisture + slope + bends + relief", options: { color: C.text1 } },
-      { text: " )", options: { color: C.accent5 } },
-    ],
-    { x: 0.85, y: 1.6, w: 4.6, h: 1.15, fontSize: 15, valign: "middle", margin: 0, isTextBox: true, objectName: "formula" },
-  );
-  dotRow(s, 0.6, 3.05, 5.0, C.accent1, "Live inputs", "Rainfall and soil moisture from Open-Meteo, refreshed hourly by Celery beat.", { h: 1.1 });
-  dotRow(s, 0.6, 4.2, 5.0, STATUS.restricted, "Terrain inputs", "Grades, bends and relief from the Copernicus 30 m elevation model.", { h: 1.1 });
-  dotRow(s, 0.6, 5.35, 5.0, STATUS.blocked, "Advisory only", "A high score warns the control room; it never closes a road.", { h: 1.1 });
+  card(s, 0.6, 1.6, 5.0, 2.0, { name: "results card" });
+  stat(s, 0.9, 1.72, 2.1, "24%", "of landslide days caught by the trained model", { size: 36, labelSize: 12 });
+  stat(s, 3.15, 1.72, 2.2, "6%", "by the hand-set formula, same alert budget", { size: 36, labelSize: 12, color: C.accent5 });
+  s.addText("Flagging the top 3% of section-days, on 2015–2017 (years the model never saw).", { x: 0.9, y: 3.08, w: 4.5, h: 0.4, fontSize: 11, italic: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "results note" });
+  dotRow(s, 0.6, 3.85, 5.0, C.accent1, "Trained on 11 years", "611 dated landslides (NASA catalog) and daily rainfall (ERA5), 2007–2017.", { h: 1.0, size: 16 });
+  dotRow(s, 0.6, 4.85, 5.0, STATUS.restricted, "Explains every score", "Rain in 72 h and 30 days, forecast, slope, bends, relief, past slides nearby.", { h: 1.0, size: 16 });
+  dotRow(s, 0.6, 5.85, 5.0, STATUS.blocked, "Advisory only", "A high score warns the control room; it never closes a road.", { h: 0.9, size: 16 });
   screen(s, IMG("04-heavy-rain-risk"), 6.05, 1.6, 6.7, 3.77, { name: "risk map", alt: "Gorge sections glowing with high disruption risk after heavy rain" });
-  screen(s, IMG("panel-risk"), 10.45, 3.55, 2.0, 3.05, { name: "risk panel", alt: "Section panel: HIGH 0.95, rain 175 mm in 72 h, steep grades, saturated soil" });
-  s.addNotes("Risk v0 is a transparent heuristic, not a black box: rainfall in the last 72 hours, the forecast, soil moisture, and terrain from a 30 m elevation model. Each section shows its score and the reasons in plain words. It is advisory: it never changes road status on its own. A machine-learning model is planned, and will only replace this if it beats it on held-out data.");
+  screen(s, IMG("panel-risk"), 10.45, 3.55, 2.0, 3.05, { name: "risk panel", alt: "Section panel: HIGH risk with its top reasons" });
+  s.addNotes("The risk score comes from a trained model. We matched 611 dated landslides from NASA's Global Landslide Catalog to our road sections, with 11 years of daily rainfall, and trained gradient-boosted trees that can only push risk up with more rain. We tested on 2015 to 2017, years it never saw. Flagging the top 3% of days, it catches 24% of landslide days, against 6% for our hand-set formula and 3% for random. Absolute numbers are modest because the labels are thin, and the model card says so. Every score shows its reasons, and it never closes a road by itself.");
+}
+
+// ---------------------------------------------------------------- 7a. accessibility
+{
+  const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "The system" });
+  s.addText("Who is cut off from a hospital, right now", { placeholder: "title" });
+  screen(s, IMG("14-accessibility"), 0.6, 1.55, 8.4, 4.725, { dark: true, name: "accessibility", alt: "Villages and health facilities on the map, with one hospital's 90-minute reach" });
+  stat(s, 9.55, 1.5, 3.2, "969", "villages and health facilities from OpenStreetMap, snapped to the roads", { color: C.accent6, dark: true, size: 40 });
+  stat(s, 9.55, 3.1, 3.2, "~70 ms", "to recompute every village's drive time to a hospital after a status change", { color: C.accent2, dark: true, size: 40 });
+  s.addText("Villages turn amber when the trip gets much longer and red when no road reaches a hospital. Isochrones show who a hospital can still reach within 90 minutes.", { x: 9.55, y: 4.75, w: 3.2, h: 1.6, fontSize: 13, color: C.background2, margin: 0, valign: "top", isTextBox: true, objectName: "access note" });
+  s.addNotes("This answers the question in the project's title: accessibility. Villages and health facilities come from OpenStreetMap. After every road status change, a multi-source shortest-path search on the same in-memory graph gives every village its drive time to the nearest hospital, normally and now, in about 70 ms. The KPI at the top counts villages cut off and villages facing a much longer trip. Click a hospital to see who it can reach within 90 minutes, before and after a closure.");
 }
 
 // ---------------------------------------------------------------- 7b. field app
@@ -259,8 +265,8 @@ pres.addSection({ title: "How it is built" });
   s.addText("How the pieces fit together", { placeholder: "title" });
   const layers = [
     ["Clients", [["Control Tower", "React 19 · MapLibre GL"], ["Field & driver app", "Offline PWA · English / Hindi"]]],
-    ["Django 5.2 · ASGI", [["REST API", "DRF + OpenAPI docs"], ["WebSockets", "Channels, sequence numbers"], ["Domain services", "status events · routing"]]],
-    ["Background", [["Fleet simulator", "SimClock · convoys · scenarios"], ["Celery worker + beat", "weather · risk scoring"]]],
+    ["Django 5.2 · ASGI", [["REST API", "DRF + OpenAPI docs"], ["WebSockets", "Channels, sequence numbers"], ["Domain services", "status · routing · access"]]],
+    ["Background", [["Fleet simulator", "SimClock · convoys · scenarios"], ["Celery worker + beat", "weather · trained risk model"]]],
     ["Data", [["PostgreSQL + PostGIS", "pgRouting · 85k segments"], ["Redis (Memurai)", "channel layer · broker · cache"], ["Routing graphs", "in memory · SciPy"]]],
   ];
   const top = 1.55, rowH = 1.05, gap = 0.3, x0 = 2.45, x1 = 10.6;
@@ -307,7 +313,7 @@ pres.addSection({ title: "How it is built" });
     ["incidents", "Field reports, disruptions, verification"],
     ["risk_engine", "Weather ingestion and risk scoring"],
     ["accounts", "Custom User with roles, JWT sign-in"],
-    ["core", "Realtime events and WebSocket consumers"],
+    ["accessibility", "Villages, hospitals, who is cut off"],
   ];
   const cw = 3.3, ch = 1.32;
   apps.forEach(([name, text], i) => {
@@ -360,7 +366,7 @@ pres.addSection({ title: "How it is built" });
 {
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
   s.addText("Real road data, checked automatically", { placeholder: "title" });
-  [["84,782", "road segments"], ["1,896", "bridges"], ["28", "named sections"], ["2", "pilot corridors"]].forEach(([v, l], i) => {
+  [["84,782", "road segments"], ["1,896", "bridges"], ["969", "villages and health facilities"], ["611", "dated landslides (NASA)"]].forEach(([v, l], i) => {
     stat(s, 0.6 + i * 3.08, 1.55, 2.8, v, l, { size: 44 });
   });
   const chips = ["OpenStreetMap (Overpass)", "osm2pgrouting", "Sections & bridges", "Copernicus DEM slopes", "Seed dump · 10 s restore"];
@@ -391,7 +397,7 @@ pres.addSection({ title: "Wrap-up" });
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Wrap-up" });
   s.addText("Real versus simulated, stated openly", { placeholder: "title" });
   const cols = [
-    ["Real", STATUS.open, ["Road network: OpenStreetMap, 84.8k segments", "Terrain: Copernicus GLO-30 elevation", "Routing and rerouting logic", "Live rainfall and soil moisture (Open-Meteo)"]],
+    ["Real", STATUS.open, ["Roads, villages and hospitals: OpenStreetMap", "Terrain: Copernicus GLO-30 elevation", "Landslide history (NASA) and rainfall (ERA5, Open-Meteo)", "Routing, rerouting, risk and access logic"]],
     ["Simulated", STATUS.restricted, ["Trucks, cargo and GPS positions", "Scenario rain, the officers' reports and the bridge limit", "Telecom dead zones", "All of it labelled SIMULATED on screen"]],
   ];
   cols.forEach(([head, color, items], i) => {
@@ -415,23 +421,24 @@ pres.addSection({ title: "Wrap-up" });
 // ---------------------------------------------------------------- 13. roadmap
 {
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Wrap-up" });
-  s.addText("What comes next", { placeholder: "title" });
+  s.addText("Built in nine phases; what comes next", { placeholder: "title" });
   const items = [
-    ["P5", "Offline field app", "Built: reports with photo and GPS without signal, synced exactly once; two independent reports verify a disruption.", "Done", STATUS.open],
-    ["P6", "ML risk model", "Train on dated landslide records and past rainfall; explain each score; ship only if it beats the heuristic.", "Planned", C.accent5],
-    ["P7", "Accessibility", "Which villages and health centres are cut off by a closure, and how much longer the trip becomes.", "Planned", C.accent5],
-    ["P8", "Demo hardening", "Offline maps and a one-click preflight. Demo reset and end-to-end tests already run.", "Started", STATUS.restricted],
+    ["1", "Phone pilot", "Field officers on one corridor for a monsoon season; tune the two-report rule with real data.", "Next", STATUS.open],
+    ["2", "More data, retrain", "Add the GSI Bhukosh inventory and recent years, then retrain; calibrate truck speeds with real GPS.", "Next", STATUS.open],
+    ["3", "SMS fallback", "An SMS fallback for officers and drivers where even 2G is missing.", "Next", STATUS.open],
+    ["4", "More corridors", "The same pipeline builds any corridor: Shillong–Silchar, Imphal, Itanagar.", "Next", STATUS.open],
   ];
   const cw = 2.85, gap = 0.233;
   items.forEach(([phase, title, text, status, color], i) => {
     const x = 0.6 + i * (cw + gap);
     card(s, x, 1.6, cw, 4.2, { name: `${phase} card` });
     s.addText(phase, { x: x + 0.3, y: 1.85, w: 1.2, h: 0.6, fontSize: 28, bold: true, fontFace: HEAD, color: C.accent1, margin: 0, isTextBox: true, objectName: `${phase} label` });
-    s.addText(title, { x: x + 0.3, y: 2.55, w: cw - 0.6, h: 0.5, fontSize: 18, bold: true, color: C.text1, margin: 0, isTextBox: true, objectName: `${phase} title` });
+    s.addText(title, { x: x + 0.3, y: 2.55, w: cw - 0.6, h: 0.5, fontSize: 17, bold: true, color: C.text1, margin: 0, isTextBox: true, fit: "shrink", objectName: `${phase} title` });
     s.addText(text, { x: x + 0.3, y: 3.15, w: cw - 0.6, h: 2.3, fontSize: 14, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: `${phase} text` });
     pill(s, x + 0.3, 5.1, 1.65, status, color, { color: color === C.accent5 ? C.background1 : C.text2 });
   });
-  s.addNotes("Phases 0 to 5 are done: the network, routing, the control tower, the live fleet, the demo and the offline field app. Next comes a machine-learning risk model, an accessibility view of which villages are cut off, and hardening for live demos.");
+  s.addNotes("All nine phases are built: the network, routing, the control tower, the live fleet, the demo, the offline field app, the trained risk model, accessibility and demo hardening. The next steps need partners more than code: a pilot with real officers and phones, better landslide data, an SMS fallback, and more corridors.");
+  s.addText("Done: road network · routing · control tower · live fleet · demo · offline field app · trained risk model · accessibility · offline maps and preflight", { x: 0.6, y: 6.05, w: 12.1, h: 0.4, fontSize: 12, color: C.accent5, margin: 0, isTextBox: true, objectName: "phases done" });
 }
 
 // ---------------------------------------------------------------- 14. close

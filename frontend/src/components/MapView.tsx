@@ -3,6 +3,7 @@ import { type GeoJSONSource, LngLatBounds, Map, NavigationControl, Popup, setWor
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef } from "react";
 
+import { viaCache } from "../basemap";
 import { useStore } from "../store";
 import type { SectionFeature, TripFix } from "../types";
 
@@ -233,6 +234,7 @@ export default function MapView() {
       pitch: 35,
       maxPitch: 75,
       attributionControl: { compact: true },
+      transformRequest: viaCache,
     });
     map.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
     if (import.meta.env.DEV) {

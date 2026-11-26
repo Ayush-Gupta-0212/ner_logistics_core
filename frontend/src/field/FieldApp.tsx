@@ -7,6 +7,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, currentUser, login, logout } from "../api";
+import { viaCache } from "../basemap";
 import { db, newUuid, type QueuedReport } from "./db";
 import { duration, setLang, t, useLang, type Key } from "./i18n";
 import { compress, readExif, type Exif } from "./photo";
@@ -313,9 +314,9 @@ function MapPicker({ point, onPick }: { point: Picked | null; onPick: (lon: numb
     (async () => {
       // Offline, the basemap style may be missing from the cache: fall back to a plain background and still
       // draw the corridor roads (the sections are cached by the service worker).
-      const style = await fetch(BASEMAP).then((r) => (r.ok ? r.json() : BLANK_STYLE)).catch(() => BLANK_STYLE);
+      const style = await fetch(viaCache(BASEMAP).url).then((r) => (r.ok ? r.json() : BLANK_STYLE)).catch(() => BLANK_STYLE);
       if (cancelled || !ref.current) return;
-      map = new MapLibre({ container: ref.current, style, center: [88.5, 27.05], zoom: 8.6, attributionControl: { compact: true } });
+      map = new MapLibre({ container: ref.current, style, center: [88.5, 27.05], zoom: 8.6, attributionControl: { compact: true }, transformRequest: viaCache });
       mapRef.current = map;
       map.on("click", (e) => pick.current(e.lngLat.lng, e.lngLat.lat));
       map.on("load", async () => {

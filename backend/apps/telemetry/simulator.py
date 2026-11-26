@@ -560,6 +560,7 @@ class Simulator:
 
     def publish_positions(self):
         fixes = [self.fix_for(s) for s in self.trips.values() if s.active]
-        state = {"sim_ts": self.sim_now.isoformat(), "speed": self.speed, "scenario": self.scenario, "trips": fixes}
+        state = {"sim_ts": self.sim_now.isoformat(), "speed": self.speed, "scenario": self.scenario, "trips": fixes,
+                 "written_at": time.time()}  # heartbeat for manage.py demo_preflight
         cache.set(STATE_KEY, state, 30)
         self.publish("trip.positions", {"fixes": fixes, "speed": self.speed, "scenario": self.scenario})

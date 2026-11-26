@@ -12,7 +12,7 @@ SHOTS = HERE.parents[1] / "docs" / "presentation" / "screenshots"
 OUT = HERE / "img"
 
 FULL = ["01-control-tower", "03-scenario-start", "04-heavy-rain-risk", "05-landslide-reroute", "06-bridge-limit",
-        "07-one-lane-reopen", "08-fully-reopened", "13-api-docs", "ct-disruption-panel"]
+        "07-one-lane-reopen", "08-fully-reopened", "13-api-docs", "ct-disruption-panel", "14-accessibility"]
 # Phone screenshots from scripts/e2e_field.py (412 x 915 at 2x)
 PHONE = ["field-02-report-offline", "field-03-queued", "field-05-verified", "field-06-driver-hindi"]
 CROPS = {

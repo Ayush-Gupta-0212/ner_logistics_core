@@ -100,6 +100,16 @@ def main():
         shot("12-projector-theme", wait=3)
         page.keyboard.press("p")
 
+        # Accessibility: villages and hospitals, and one hospital's reach before / now.
+        access = json.loads(urllib.request.urlopen(f"{API}/api/accessibility/?corridor=nh10", timeout=30).read())
+        hospital = next((x for x in access["places"] if x["kind"] == "HOSPITAL" and "Singtam" in x["name"]),
+                        next(x for x in access["places"] if x["kind"] == "HOSPITAL"))
+        page.mouse.click(args.width // 2, args.height // 2)
+        page.keyboard.press("a")
+        page.evaluate("id => window.__nerStore.getState().select({ kind: 'place', id })", hospital["id"])
+        shot("14-accessibility", wait=5)
+        page.keyboard.press("a")
+
         page.goto(f"{API}/api/docs/")
         shot("13-api-docs", wait=4)
         browser.close()

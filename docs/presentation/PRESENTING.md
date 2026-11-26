@@ -23,11 +23,12 @@ The slides are in [NER-Control-Tower.pptx](NER-Control-Tower.pptx). Every slide 
    - Click **Control-room sign in** (top right).
    - Use the `DEMO_CONTROL_USER` / `DEMO_CONTROL_PASSWORD` from `.env`.
    - The sign-in lasts for the browser tab, so do it in the same tab you will present from.
-5. **Rehearse once.** Choose **Monsoon Night on NH-10**, press **Start**, then press **N** six times. Press **R** to reset at the end.
-6. **Check the projector**, if you can. If the map looks washed out, press **P** for the projector theme.
-7. **Charge the laptop.** Turn off notifications (Focus Assist) and Windows Update restarts for the day.
+5. **Preflight.** Run `.\.venv\Scripts\python.exe manage.py demo_preflight`. It checks every service, the data, the trained model, the demo users, a clean starting state and the map cache, and says how to fix anything that isn't ready. It should end with **Ready to present**.
+6. **Rehearse once.** Choose **Monsoon Night on NH-10**, press **Start**, then press **N** six times. Press **R** to reset at the end.
+7. **Check the projector**, if you can. If the map looks washed out, press **P** for the projector theme.
+8. **Charge the laptop.** Turn off notifications (Focus Assist) and Windows Update restarts for the day.
 
-**Internet:** the map background and terrain shading load from the internet. Everything else (roads, routing, trucks, scenario) runs on your laptop. If the venue Wi-Fi is bad, use your phone's hotspot. If there is no internet at all, the roads and trucks still show on a plain dark background. Slides 5–7 also show every demo step as screenshots.
+**Internet is not needed.** The map background and terrain are cached on the laptop: run `manage.py warm_basemap` once while online, which takes a few minutes and about 90 MB. Everything else runs on the laptop. Slides 5–10 also show every demo step as screenshots.
 
 ---
 
@@ -62,7 +63,7 @@ Before you start, the browser should be on http://localhost:5173, full screen, s
 |---|---|---|---|
 | 0 | Nothing yet | KPI strip (top), map, alert feed (left) | "This is the control tower. Every line is a real road from OpenStreetMap, coloured by status. The dots are trucks; their colour is the cargo." |
 | 1 | Pick **Monsoon Night on NH-10**, press **Start** | 16 trucks appear, banner "SCENARIO · SIMULATED DATA" | "Evening on NH-10, the road from Siliguri to Gangtok. 16 convoys, every section open. The trucks are simulated, and the screen says so." |
-| 2 | Press **N** | Orange/red glow on the gorge sections; alert "Risk model: 8 sections HIGH" | "Heavy rain is forecast. The risk score rises on the gorge sections, before anything has failed." Then **click a glowing section**: "It explains why: 175 mm of rain in three days, steep grades, saturated soil. It's advisory: it never closes a road by itself." |
+| 2 | Press **N** | Red glow on three gorge sections, amber on others; alert "Risk model: 3 section(s) now HIGH" | "Heavy rain is forecast. Our trained model flags the gorge sections, before anything has failed. Melli – Rangpo is one of them, and that's where the slide comes next." Then **click Melli – Rangpo**: "It explains why: 175 mm of rain in three days, steep grades, a winding road. It's advisory: it never closes a road by itself." |
 | 3 | Press **N** | Amber marker near Melli; alert "Field report: landslide … (unverified)"; the road is still teal | "An officer reports a landslide from the field app. One unverified report is not enough to close a national highway, so the control room is alerted but the road stays open." **Click the amber marker** to show the Incident panel: confidence below the line, one report. |
 | 4 | Press **N** | Marker turns red; Melli – Rangpo turns red; KPI "LAST REROUTE: 10 truck(s) in 0.6 s" (9 or 10, under a second) | "A second, independent officer confirms it. Now it's verified, the road closes, and every truck whose route crossed it is rerouted at once, from its next junction, in under a second. Trucks inside the closed stretch turn back the way they came." |
 | 5 | Press **N** | Amber dashed section on the detour; "holding" alerts | "The detour has a Bailey bridge limited to 10 tonnes. Light trucks keep going. Heavy trucks get a different route, or wait at a staging point with the reason, instead of driving into a dead end." **Click a holding truck** in the alerts to show its panel. |
@@ -87,6 +88,7 @@ Press **F12 → Ctrl+Shift+M** for a phone-sized view, or just make the window n
 
 Afterwards run `manage.py demo_reset`, because these reports are real data, not part of the scenario.
 **Extras if you have time or are asked:**
+- **A** turns on villages and hospitals. Click a hospital to see who it can reach within 90 minutes, normally (dashed) and now (cyan). The KPI `cut off · longer trip to hospital` counts villages that lose access when roads close.
 - **Route planner** (right panel, "Planner" tab): pick two towns and a vehicle, then **Plan route**. Show "computed in … ms", then try a 25 t tanker against a car.
 - **T**: 3D terrain. **1 / 2 / 3**: camera bookmarks. **?**: the "About this demo" card. It lists what is real and what is simulated, which is handy when someone asks.
 - **Swagger API docs:** http://localhost:8000/api/docs/. **Django admin:** http://localhost:8000/admin/.
@@ -114,8 +116,12 @@ Afterwards run `manage.py demo_reset`, because these reports are real data, not 
 | Route compute time (p95) | NH-10 12 ms, NH-27 29 ms (was 56 ms and 145 ms with pgRouting) |
 | Rerouting after the landslide is verified | 9–10 trucks (depends on where they are) in about 0.5–0.9 s, none left without a route |
 | One lane reopened | 3 held trucks resume; 7 trucks drop their detours (about 20 h saved) |
-| Automated tests | 40 backend tests (pytest + Hypothesis property tests), plus an end-to-end field-app test in Edge (scripts/e2e_field.py) |
+| Automated tests | 48 backend tests (pytest + Hypothesis property tests), plus an end-to-end field-app test in Edge (scripts/e2e_field.py) |
 | Field app | Reports offline, survives an app restart with no network, syncs exactly once, English and Hindi |
+| Risk model (held-out 2015–2017) | Flags 24% of landslide days in its top 3% of section-days, against 6% for the hand-set formula and 3% for random. PR-AUC 0.020 vs 0.011 |
+| Training data | 611 dated landslides (NASA Global Landslide Catalog), 65,912 section-days, 184 with a landslide |
+| Accessibility | 969 villages and health facilities. Drive time to the nearest hospital recomputed in about 70 ms after a status change |
+| End-to-end tests | `scripts/e2e_demo.py` walks the whole scenario in Edge and checks each step; `scripts/e2e_field.py` covers the field app |
 
 ---
 
@@ -187,7 +193,7 @@ Mostly the ORM. A few hot paths use raw SQL with PostGIS functions where the ORM
 Road status is an append-only event log. The current status is the event with the latest **captured_at**, meaning when it was observed, not when it arrived. A report from 10:00 that syncs at 13:00 can't overwrite a "cleared" report from 12:00. There is a test for exactly this.
 
 **Q: How did you test it?**
-40 automated tests with pytest. They cover:
+48 automated tests with pytest. They cover:
 - status changes, rerouting, isolation (no route at all) and bridge limits;
 - field reports: duplicates, the two-report rule, late reports, wrong phone clocks and photo checks;
 - the API with permissions, WebSocket events, and the simulator.
@@ -249,11 +255,33 @@ Yes, in Chrome on Android over the same Wi-Fi.
 ### About the risk model
 
 **Q: Is the risk model machine learning?**
-Not yet, and we say so. Version 0 is a transparent formula: a logistic function of rainfall in the last 72 hours, forecast rainfall, soil moisture, slope, bendiness and relief. Every score comes with its reasons. The plan is an XGBoost model trained on dated landslide records and past rainfall. We will only ship it if it beats this formula on held-out years.
+Yes. It uses gradient-boosted trees (LightGBM) trained on real data:
+- **Labels:** 611 dated landslides in North-East India from NASA's Global Landslide Catalog (2007–2017), matched to our road sections.
+- **Rainfall:** 11 years of daily ERA5 rainfall at each section, from the Open-Meteo archive.
+- **Inputs:** rain in the last 72 hours and the last 30 days, the next day's rain (the forecast), and the section's slope, bends and relief. Also the landslides recorded nearby before that day.
+- **Monotone constraints:** more rain or steeper slopes can only push risk up. That keeps it physically sensible with so few examples.
+
+**Q: How good is it?**
+We trained on 2007–2014 and tested on 2015–2017, which the model never saw. Flagging the top 3% of section-days, it catches 24% of the days with a recorded landslide. Our hand-set formula catches 6%, and random flagging would catch 3%. Its PR-AUC is 0.020 against 0.011, with a base rate of 0.004.
+
+Absolute numbers are modest because landslides are rare and the catalog only has reported ones. We say so in ``docs/model_card_risk_v1.md``. The rule was to ship the model only if it beat the formula; it did.
+
+**Q: How does it explain a score?**
+LightGBM gives each prediction's contribution per input (SHAP values for trees). The panel shows the top three in plain words, for example "rain 175 mm in 72 h · steep grades · winding road". The score itself is a percentile: 0.97 means "riskier than 97% of monsoon days on record".
 
 **Q: What if the model is wrong?**
 It is advisory only and never closes a road. A wrong "high" means an unnecessary warning; a wrong "low" is caught by field reports. Only the control room or verified field reports change road status.
 
+### About accessibility
+
+**Q: How do you know who is cut off?**
+- Villages and health facilities come from OpenStreetMap: 969 near our corridors, each snapped to the nearest road.
+- After every road status change, one search from all hospitals at once (multi-source Dijkstra on the in-memory graph) gives every village its drive time to the nearest hospital. This is done on the normal network and on today's.
+- A village is **cut off** if a hospital was reachable and now none is. It has a **longer trip** if it takes at least 15 minutes and 25% more.
+- It takes about 70 ms per corridor.
+
+**Q: Where do the population numbers come from?**
+From OpenStreetMap when the village has a population tag. Otherwise we use a typical value for its type (for example 600 for a village), and the panel says "typical for its size". A census or WorldPop population grid would be the next step.
 ### About data and limits
 
 **Q: Where does the data come from, and is it licensed?**
@@ -266,13 +294,12 @@ They come from assumed truck speeds per road class, adjusted for slope and bends
 
 **Q: What are the limitations?**
 - Trucks are simulated.
-- The risk score is a heuristic.
-- The map background needs internet.
+- The risk model is trained on thin, report-based labels (see its model card).
 
 **Q: What would you do next?** (the field app is done)
-- An ML risk model.
-- An accessibility view showing which villages and health centres are cut off.
-- Offline maps for demos.
+- A pilot with real officers and phones on one corridor.
+- More landslide data (GSI Bhukosh) and a retrained model.
+- More corridors.
 
 ### Questions about you
 
@@ -303,6 +330,15 @@ Run these from the `backend` folder:
 
 # Network checks (distances and detours)
 .\.venv\Scripts\python.exe manage.py check_network
+
+# Is everything ready to present?
+.\.venv\Scripts\python.exe manage.py demo_preflight
+
+# Cache the map for offline use (once, online)
+.\.venv\Scripts\python.exe manage.py warm_basemap
+
+# Walk the whole demo in Edge and check every step (from the project root)
+..\backend\.venv\Scripts\python.exe ..\scripts\e2e_demo.py
 ```
 
 To regenerate the screenshots and the slides after changing the app, run these from the project root:

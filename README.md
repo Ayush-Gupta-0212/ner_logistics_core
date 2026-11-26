@@ -1,7 +1,7 @@
 # NER Logistics Control Tower (SIH26002)
 
 AI-based smart logistics and accessibility intelligence platform for India's North Eastern Region:
-live road status, dynamic rerouting (in-memory corridor graphs, p95 under 30 ms), disruption-risk scoring and an offline-first field app with English and Hindi.
+live road status, dynamic rerouting (in-memory corridor graphs, p95 under 30 ms), a trained landslide-risk model with explanations, an offline-first field app in English and Hindi, and an accessibility view of who is cut off from a hospital.
 
 Pilot corridors: **NH-10 Sevoke–Gangtok** (hero corridor for the demo) and **NH-27/NH-6 Guwahati–Silchar**.
 The full architecture review and phased build plan is in [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
@@ -191,6 +191,44 @@ You can also click a section to see its status, risk factors and control-room bu
 Trucks, scenario rainfall and incidents are **simulated** and labelled so on screen. The road network, terrain,
 routing and live rainfall (Open-Meteo) are real.
 
+## Risk model (Phase 6)
+
+The risk layer uses a trained model, shipped only because it beat the hand-set v0 formula on held-out years. The trained
+model is committed in `pipeline/models/`, so nothing needs downloading. To retrain:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py load_landslides   # NASA Global Landslide Catalog, North-East India
+.\.venv\Scripts\python.exe manage.py train_risk        # ERA5 rainfall per section (cached), LightGBM, model card
+```
+
+The results, method and limits are in [docs/model_card_risk_v1.md](docs/model_card_risk_v1.md). On 2015–2017, flagging
+the top 3% of section-days catches 24% of landslide days, against 6% for v0. The score is advisory and never changes
+road status.
+
+## Accessibility (Phase 7)
+
+`manage.py load_places` loads villages, hospitals and clinics near each corridor from OpenStreetMap (also in the network
+seed). After every road status change the Control Tower shows:
+- how many villages are **cut off** from any hospital;
+- how many face a **much longer trip**.
+
+Press **A** for the villages layer, and click a hospital to see its 90-minute reach before and after a closure.
+
+API: `GET /api/accessibility/?corridor=nh10` and `GET /api/accessibility/isochrone/<place_id>/?minutes=90`.
+
+## Before a demo (Phase 8)
+
+```powershell
+.\.venv\Scripts\python.exe manage.py warm_basemap      # once, online: the map works without internet (about 90 MB)
+.\.venv\Scripts\python.exe manage.py demo_reset        # every road open, no incidents, baseline traffic
+.\.venv\Scripts\python.exe manage.py demo_preflight    # every service, data, model, users, clean state, maps
+```
+
+From the project root, two scripts drive Microsoft Edge through Playwright (`pip install -r backend\requirements-dev.txt`; no browser download needed):
+- `scripts\e2e_demo.py` runs the whole Monsoon Night scenario and checks each step;
+- `scripts\e2e_field.py` runs the field-app gate.
+
+`scripts\demo_screenshots.py` and `tools\deck` regenerate the screenshots and slides.
 ## Windows troubleshooting
 
 | Problem | Fix |
@@ -215,7 +253,8 @@ backend/
   apps/gis_network/  road network + routing (Phase 1–2)
   apps/telemetry/    trips, fleet simulator, live rerouting (Phase 4)
   apps/incidents/    offline-synced field reports (Phase 5)
-  apps/risk_engine/  weather ingestion + disruption risk model (Phase 6)
+  apps/risk_engine/  weather ingestion, risk v0 heuristic and the trained v1 model (Phase 6)
+  apps/accessibility/ villages, hospitals, who is cut off, isochrones (Phase 7)
 frontend/            control tower UI (and the /field PWA from Phase 5)
 pipeline/            corridor polygons, Overpass queries, DEM slope, training notebook
 scripts/             double-click helpers: check-setup, create-database, start-dev
