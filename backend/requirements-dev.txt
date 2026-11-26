@@ -4,3 +4,4 @@ pytest-django==4.14.0
 pytest-asyncio==1.4.0
 # channels.testing imports Daphne's live-server helper; tests only (the app runs on Uvicorn)
 daphne==4.2.3
+hypothesis==6.170.17

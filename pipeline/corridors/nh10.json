@@ -1,0 +1,61 @@
+{
+  "slug": "nh10",
+  "name": "NH-10 Sevoke – Gangtok",
+  "bbox": {"south": 26.78, "west": 88.30, "north": 27.42, "east": 88.80},
+  "guide_refs": ["NH10", "NH717A", "NH17"],
+  "buffer_km": 8,
+  "highway_classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential"],
+  "routes": [
+    {
+      "key": "nh10",
+      "ref": "NH10",
+      "role": "MAIN",
+      "landmarks": [
+        {"name": "Sevoke", "lon": 88.47237, "lat": 26.90243, "note": "NH10/NH17 junction at the Coronation Bridge"},
+        {"name": "Kalijhora", "lon": 88.44600, "lat": 26.93700, "approximate": true},
+        {"name": "Teesta Bazaar", "lon": 88.42436, "lat": 27.06603},
+        {"name": "Melli", "lon": 88.46400, "lat": 27.09160, "approximate": true},
+        {"name": "Rangpo", "lon": 88.53034, "lat": 27.17444},
+        {"name": "Singtam", "lon": 88.49708, "lat": 27.23200},
+        {"name": "Ranipool", "lon": 88.58963, "lat": 27.29416},
+        {"name": "Gangtok", "lon": 88.61227, "lat": 27.32905}
+      ]
+    },
+    {
+      "key": "nh717a",
+      "ref": "NH717A",
+      "role": "ALTERNATE",
+      "landmarks": [
+        {"name": "NH717A south end", "lon": 88.67056, "lat": 26.86969},
+        {"name": "Gorubathan", "lon": 88.69729, "lat": 26.95928},
+        {"name": "Lava", "lon": 88.66049, "lat": 27.08600},
+        {"name": "Algarah", "lon": 88.58362, "lat": 27.11734},
+        {"name": "Rhenock", "lon": 88.64434, "lat": 27.17467},
+        {"name": "Pakyong", "lon": 88.59850, "lat": 27.24361},
+        {"name": "Ranipool", "lon": 88.58963, "lat": 27.29416}
+      ]
+    }
+  ],
+  "checks": {
+    "origin": {"name": "Sevoke", "lon": 88.47237, "lat": 26.90243},
+    "destination": {"name": "Gangtok", "lon": 88.61227, "lat": 27.32905},
+    "main_ref": "NH10",
+    "main_ref_share_min": 0.8,
+    "reference_km": {
+      "min": 80, "max": 110,
+      "note": "Approximate. Sources: Siliguri–Gangtok is quoted as 112–114 km and Sevoke is about 20 km out of Siliguri; Sevoke–Rangpo is quoted as about 53 km. No single published Sevoke–Gangtok figure was found."
+    },
+    "closures": [
+      {
+        "name": "NH-10 Teesta gorge closed (Sevoke – Rangpo)",
+        "block_sections": ["nh10-s01", "nh10-s02", "nh10-s03", "nh10-s04"],
+        "expect_ref": "NH717A"
+      }
+    ]
+  },
+  "sources": {
+    "osm": "OpenStreetMap contributors (ODbL), via the Overpass API",
+    "osm_refs_checked": "2026-11-26: NH10 87 ways, NH717A 59 ways (also tagged 'NH 717A'), NH17 62 ways in the bbox",
+    "landmarks": "OSM place nodes, except where marked approximate. Sevoke uses the NH10/NH17 junction (2.5 km north of the Sevoke place node) so closing the gorge leaves NH17 open."
+  }
+}

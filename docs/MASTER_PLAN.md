@@ -399,7 +399,22 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   4. `osm2pgrouting.exe --version` runs.
   5. `scripts\start-dev.cmd` opens every tab without errors, and the frontend shows the map and the health panel at `http://localhost:5173`.
 
-### P1 · Corridor network ingestion (2 days) · GIS/Data
+### P1 · Corridor network ingestion (2 days) · GIS/Data · ✅ done 2026-11-26
+> **Results.** `check_network` passes every check on both corridors. `docs/benchmarks/routing.md` records timings.
+> - **NH-10:** 23,641 edges, 5,621 km, connectivity 99.74%, 13 sections, 571 bridges.
+>   - Sevoke → Gangtok is 89.3 km (ETA 3.9 h), 97% on NH10.
+>   - With the gorge closed, the detour runs via NH17 and NH717A: 173.7 km.
+> - **Guwahati–Silchar:** 61,141 edges, 13,236 km, connectivity 99.52%, 15 sections, 1,325 bridges.
+>   - The fastest route is **NH6 via Shillong**: 301.5 km, ETA 10.5 h. NH6 is therefore the main route.
+>   - With NH6 closed, the route uses NH27 via Haflong: 388 km.
+> - **Seed:** 22 MB; restore takes 10 s.
+> - **Changes from the plan while building:**
+>   - Overpass downloads are tiled, try three fallback servers, and split heavy tiles.
+>   - The merged OSM file must be sorted by id for osm2pgrouting.
+>   - Residential roads are imported so village roads stay connected.
+>   - Connectivity excludes islands created by the clip edge.
+>   - Bendiness (heading change per km) replaces the length / straight-line curviness measure.
+>   - Landmark snapping is constrained to each section's highway.
 - **Deliverables:** a one-shot `python manage.py build_network --corridor nh10`: corridor + alternates polygon (GeoJSON in repo) → Overpass download of the roads as `.osm` XML (cached in `data/`) → `osm2pgrouting.exe` (staging schema) → transform into `RoadEdge`/`RoadVertex` → tag join (`ref`, `bridge`, `maxweight`) from the same `.osm` file → `length_m`, plus `slope_pct` from a DEM slope raster made once with `gdaldem slope` → `Corridor`/`CorridorSection` (hand-curated ~10–30 sections per corridor, named by landmarks) → `Bridge` records. Export a `pg_dump -Fc` seed.
 - **Exit gate:**
   1. The command is idempotent (two runs give identical counts).
@@ -410,7 +425,25 @@ Each phase ends with an **exit gate**: automated tests plus a 1-minute manual de
   6. Every edge has `section_id` (or an explicit NULL for side roads).
   7. Seed restore takes < 1 min.
 
-### P2 · Routing and status engine (2 days) · Backend
+### P2 · Routing and status engine (2 days) · Backend · ✅ done 2026-11-26 (latency gate met on NH-10 only)
+> **Results** (`tests/test_routing_status.py`, 24 tests passing in total):
+> - Blocking reroutes, and clearing restores the original route.
+> - Blocking every path gives an isolation result with a staging point.
+> - A 16 t truck avoids a 10 t bridge while a 7 t truck uses it.
+> - A late, older event doesn't override newer status.
+> - Scenario reset removes only that scenario's events.
+> - The status API requires a control-room user and publishes `section.status_changed`.
+> - A property-based test (40 random closure sets) confirms routes never use a blocked section.
+>
+> **Latency** (`bench_routing`, p95): NH-10 is **56–72 ms ✅**. NH-27 is **145–194 ms ❌**, because a few long trips fall back to the corridor-wide graph; next steps are in the benchmark notes.
+>
+> **How it reached that:** a staged road hierarchy (long-haul highways, then secondary/tertiary roads, then everything, with village roads only near the ends) and index-friendly filters (`road_rank`, `mid_lon`, `mid_lat`).
+>
+> **Alternatives:** found with a penalty method instead of KSP, which returns near-identical paths.
+- **Starting point from P1:**
+  - `apps/gis_network/routing.py` already provides `nearest_vertex` (skips vertices whose roads are all blocked) and `shortest_path` (blocked sections get cost −1).
+  - Full-corridor Dijkstra on NH-10 (23.6k edges) takes 90–140 ms, so P2 needs the bounding-box edge filter (§4 B1) and/or `pgr_bdDijkstra` to reach p95 < 100 ms.
+  - The baseline truck speeds in `network_build/costs.py` are uncalibrated assumptions (NH-10 ETA 3.9 h for 89 km).
 - **Deliverables:** `apply_status_event` domain service (append event → update CurrentStatus → `on_commit` publish). Route API with the cost model, vehicle rules, KSP alternates, ETA, `compute_ms`, and isolation results. A `bench_routing` management command. Django admin wired through the service.
 - **Exit gate:**
   1. Blocking a section makes the route avoid it, and clearing restores the original route.

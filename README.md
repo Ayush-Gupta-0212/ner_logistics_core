@@ -91,6 +91,37 @@ Run these from the `backend` folder, with `scripts\start-dev.cmd` running (the C
 
 `scripts\check-setup.cmd` also confirms that `osm2pgrouting.exe` (needed in Phase 1) is installed.
 
+## Road network (Phase 1)
+
+Each pilot corridor is described in `pipeline/corridors/<slug>.json`:
+- the national highways it follows, and the buffer around them that sets the download area;
+- the road classes to import;
+- landmark towns along each highway, which define the named sections such as "Melli – Rangpo";
+- the gate checks: origin and destination, an approximate reference distance, and closures that must still leave
+  a detour.
+
+From the `backend` folder:
+
+```powershell
+# Fastest: load the prebuilt networks from data\seed\network.dump (seconds, no internet)
+.\.venv\Scripts\python.exe manage.py restore_network
+
+# Or build from scratch: OSM via Overpass + Copernicus DEM (first run downloads ~10 min; reruns reuse data\ offline)
+.\.venv\Scripts\python.exe manage.py build_network --all
+
+# Phase 1 gate: connectivity, sections, main route vs reference distance, closure detours
+.\.venv\Scripts\python.exe manage.py check_network
+
+# Save the built networks for teammates and the demo laptop
+.\.venv\Scripts\python.exe manage.py dump_network
+```
+
+`data\` is git-ignored, so share `data\seed\network.dump` some other way (shared drive, or a release attachment).
+Add `--refresh` to `build_network` to re-download newer OSM data.
+
+Data: road network © OpenStreetMap contributors (ODbL). Elevation: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and
+© Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
+
 ## Windows troubleshooting
 
 | Problem | Fix |

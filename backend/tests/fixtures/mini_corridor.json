@@ -1,0 +1,32 @@
+{
+  "slug": "mini",
+  "name": "Mini test corridor",
+  "bbox": {"south": 24.99, "west": 89.99, "north": 25.11, "east": 90.12},
+  "guide_refs": ["NH99", "NH98"],
+  "buffer_km": 1,
+  "highway_classes": ["trunk", "primary", "tertiary", "unclassified"],
+  "routes": [
+    {
+      "key": "nh99", "ref": "NH99", "role": "MAIN",
+      "landmarks": [
+        {"name": "A", "lon": 90.0, "lat": 25.0},
+        {"name": "B", "lon": 90.02, "lat": 25.0},
+        {"name": "C", "lon": 90.04, "lat": 25.0}
+      ]
+    },
+    {
+      "key": "nh98", "ref": "NH98", "role": "ALTERNATE",
+      "landmarks": [
+        {"name": "A", "lon": 90.0, "lat": 25.0},
+        {"name": "C", "lon": 90.04, "lat": 25.0}
+      ]
+    }
+  ],
+  "checks": {
+    "origin": {"name": "A", "lon": 90.0, "lat": 25.0},
+    "destination": {"name": "C", "lon": 90.04, "lat": 25.0},
+    "main_ref": "NH99",
+    "reference_km": {"min": 3.5, "max": 4.5},
+    "closures": [{"name": "Bridge closed", "block_sections": ["nh99-s02"], "expect_ref": "NH98"}]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "slug": "nh27",
+  "name": "Guwahati – Silchar (NH-6 and NH-27)",
+  "bbox": {"south": 24.70, "west": 91.80, "north": 26.40, "east": 93.30},
+  "guide_refs": ["NH27", "NH6", "NH37"],
+  "buffer_km": 6,
+  "highway_classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential"],
+  "routes": [
+    {
+      "key": "nh27",
+      "ref": "NH27",
+      "role": "ALTERNATE",
+      "landmarks": [
+        {"name": "Jorabat", "lon": 91.87732, "lat": 26.09932},
+        {"name": "Raha", "lon": 92.51684, "lat": 26.22971},
+        {"name": "Daboka", "lon": 92.86588, "lat": 26.11295},
+        {"name": "Lanka", "lon": 92.95028, "lat": 25.92070},
+        {"name": "Langting", "lon": 93.11363, "lat": 25.49723},
+        {"name": "Maibong", "lon": 93.13329, "lat": 25.30213},
+        {"name": "Mahur", "lon": 93.11339, "lat": 25.18308},
+        {"name": "Harangajao", "lon": 92.85715, "lat": 25.11670},
+        {"name": "Silchar", "lon": 92.79715, "lat": 24.82959}
+      ]
+    },
+    {
+      "key": "nh6",
+      "ref": "NH6",
+      "role": "MAIN",
+      "landmarks": [
+        {"name": "Jorabat", "lon": 91.87732, "lat": 26.09932},
+        {"name": "Nongpoh", "lon": 91.88129, "lat": 25.89898},
+        {"name": "Shillong", "lon": 91.88279, "lat": 25.57599},
+        {"name": "Jowai", "lon": 92.19732, "lat": 25.44347},
+        {"name": "Khliehriat", "lon": 92.36697, "lat": 25.35871},
+        {"name": "Ratacherra", "lon": 92.46144, "lat": 25.03189},
+        {"name": "Badarpur", "lon": 92.55851, "lat": 24.87113}
+      ]
+    },
+    {
+      "key": "nh37",
+      "ref": "NH37",
+      "role": "ALTERNATE",
+      "landmarks": [
+        {"name": "Badarpur", "lon": 92.55851, "lat": 24.87113},
+        {"name": "Silchar", "lon": 92.79715, "lat": 24.82959}
+      ]
+    }
+  ],
+  "checks": {
+    "origin": {"name": "Jorabat", "lon": 91.87732, "lat": 26.09932},
+    "destination": {"name": "Silchar", "lon": 92.79715, "lat": 24.82959},
+    "main_ref": "NH6",
+    "main_ref_share_min": 0.8,
+    "reference_km": {
+      "min": 280, "max": 330,
+      "note": "Approximate: Guwahati–Silchar by road is quoted as about 300 km (Rome2Rio) and 310 km elsewhere, which matches the NH6 route via Shillong. The NH27 route via Haflong is longer (about 390 km here) and is the alternate."
+    },
+    "closures": [
+      {
+        "name": "NH-6 closed (Shillong – Jowai)",
+        "block_sections": ["nh6-s03"],
+        "expect_ref": "NH27"
+      },
+      {
+        "name": "NH-6 closed (Khliehriat – Ratacherra)",
+        "block_sections": ["nh6-s05"],
+        "expect_ref": "NH27"
+      }
+    ]
+  },
+  "sources": {
+    "osm": "OpenStreetMap contributors (ODbL), via the Overpass API",
+    "osm_refs_checked": "2026-11-26: NH27 711 ways, NH6 178 ways, NH37 134 ways in the bbox",
+    "landmarks": "OSM place nodes"
+  }
+}

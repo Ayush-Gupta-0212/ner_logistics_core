@@ -6,6 +6,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
+REPO_DIR = BASE_DIR.parent
+PIPELINE_DIR = REPO_DIR / "pipeline"  # corridor specs and import config (committed)
+DATA_DIR = REPO_DIR / "data"  # downloads, DEM clips and seed dumps (git-ignored)
 
 # The repo-root .env is shared with Vite. Variables already set in the real environment win.
 load_dotenv(BASE_DIR.parent / ".env")
@@ -148,6 +151,10 @@ CELERY_BROKER_URL = f"{REDIS_URL}/1"
 CELERY_RESULT_BACKEND = f"{REDIS_URL}/1"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
+CELERY_BEAT_SCHEDULE = {
+    # Live rainfall + risk v0 re-score every hour (offline it re-scores the last known weather).
+    "risk-refresh-hourly": {"task": "risk_engine.refresh", "schedule": 3600.0},
+}
 
 # --- API ---
 REST_FRAMEWORK = {
@@ -173,3 +180,16 @@ SPECTACULAR_SETTINGS = {
 }
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+
+# --- Road network pipeline (Phase 1) ---
+PG_BIN = os.environ.get("PG_BIN") or ""  # folder with psql, pg_dump, pg_restore, osm2pgrouting
+OSGEO4W_ROOT = os.environ.get("OSGEO4W_ROOT") or r"C:\OSGeo4W"  # gdal_translate / gdalbuildvrt for the DEM clip
+# Public Overpass servers, tried in turn when one is overloaded (queries carry only map areas, no user data).
+OVERPASS_URLS = env_list(
+    "OVERPASS_URLS",
+    "https://overpass-api.de/api/interpreter,"
+    "https://overpass.private.coffee/api/interpreter,"
+    "https://overpass.kumi.systems/api/interpreter",
+)
+# Copernicus GLO-30 DEM, 1-degree Cloud-Optimised GeoTIFF tiles (public AWS Open Data bucket, no key)
+DEM_TILE_URL = os.environ.get("DEM_TILE_URL", "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif")

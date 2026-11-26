@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tiny test network (made up, not real roads).
+     Main road NH99: A(1) - B(2) - C(3), with a bridge (10 t limit) between B and C.
+     Alternate NH98: A(1) - D(4) - C(3).  One-way tertiary B(2) -> D(4).  An unconnected island E(5) - F(6). -->
+<osm version="0.6" generator="ner-logistics-tests">
+  <node id="1" version="1" visible="true" lat="25.0000" lon="90.0000"/>
+  <node id="2" version="1" visible="true" lat="25.0000" lon="90.0200"/>
+  <node id="3" version="1" visible="true" lat="25.0000" lon="90.0400"/>
+  <node id="4" version="1" visible="true" lat="25.0200" lon="90.0200"/>
+  <node id="5" version="1" visible="true" lat="25.1000" lon="90.1000"/>
+  <node id="6" version="1" visible="true" lat="25.1000" lon="90.1100"/>
+  <way id="101" version="1" visible="true">
+    <nd ref="1"/><nd ref="2"/>
+    <tag k="highway" v="trunk"/><tag k="ref" v="NH99"/><tag k="name" v="Main Road"/>
+  </way>
+  <way id="102" version="1" visible="true">
+    <nd ref="2"/><nd ref="3"/>
+    <tag k="highway" v="trunk"/><tag k="ref" v="NH 99"/><tag k="bridge" v="yes"/>
+    <tag k="bridge:name" v="Test Bridge"/><tag k="maxweight" v="10 t"/>
+  </way>
+  <way id="103" version="1" visible="true">
+    <nd ref="1"/><nd ref="4"/><nd ref="3"/>
+    <tag k="highway" v="primary"/><tag k="ref" v="NH98"/>
+  </way>
+  <way id="104" version="1" visible="true">
+    <nd ref="2"/><nd ref="4"/>
+    <tag k="highway" v="tertiary"/><tag k="oneway" v="yes"/>
+  </way>
+  <way id="105" version="1" visible="true">
+    <nd ref="5"/><nd ref="6"/>
+    <tag k="highway" v="unclassified"/>
+  </way>
+</osm>
