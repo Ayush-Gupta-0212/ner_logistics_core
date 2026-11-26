@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import AlertFeed from "./components/AlertFeed";
+import HelpDialog from "./components/HelpDialog";
 import LoginDialog from "./components/LoginDialog";
 import MapView from "./components/MapView";
 import ScenarioBar from "./components/ScenarioBar";
@@ -16,6 +17,7 @@ export default function App() {
   const terrain3d = useStore((s) => s.terrain3d);
   const riskLayer = useStore((s) => s.riskLayer);
   const set = useStore((s) => s.set);
+  const helpOpen = useStore((s) => s.helpOpen);
   const [loginOpen, setLoginOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   useHotkeys();
@@ -58,6 +60,7 @@ export default function App() {
         </div>
       )}
       {loginOpen && <LoginDialog onClose={() => setLoginOpen(false)} />}
+      {helpOpen && <HelpDialog />}
     </div>
   );
 }

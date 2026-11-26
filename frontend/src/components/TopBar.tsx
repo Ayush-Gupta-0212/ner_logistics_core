@@ -83,6 +83,9 @@ export default function TopBar({ onLogin }: { onLogin: () => void }) {
         >
           {user ? `● ${user}` : "Control-room sign in"}
         </button>
+        <button onClick={() => set({ helpOpen: true })} className="ml-2 mt-1 text-[11px] text-slate-400 hover:text-slate-200" title="About this demo (?)">
+          About ?
+        </button>
       </div>
     </header>
   );

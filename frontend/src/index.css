@@ -42,6 +42,42 @@ body {
   border-color: rgba(255, 255, 255, 0.25);
 }
 
+/* Map zoom/compass and attribution: beside the Risk/3D buttons, clear of the side panel and legend bar. */
+.maplibregl-ctrl-bottom-right {
+  right: 19.25rem;
+  bottom: 6.25rem;
+}
+@media (min-width: 1280px) {
+  .maplibregl-ctrl-bottom-right {
+    right: 24.25rem;
+  }
+}
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-bottom-right {
+    right: 0.5rem;
+  }
+}
+.maplibregl-ctrl-group {
+  background: rgba(2, 6, 23, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: rgba(255, 255, 255, 0.12) !important;
+}
+.maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(0.85);
+}
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(2, 6, 23, 0.85);
+  color: #94a3b8;
+}
+.maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: #cbd5e1;
+}
+.maplibregl-ctrl-attrib-button {
+  filter: invert(0.85);
+}
+
 .ner-popup .maplibregl-popup-content {
   background: #0f172a;
   color: #e2e8f0;

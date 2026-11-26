@@ -44,6 +44,7 @@ interface State {
   terrain3d: boolean;
   camera: { view: CameraView; nonce: number } | null;
   lastReroute: { text: string; ts: string } | null;
+  helpOpen: boolean;
 
   set: (partial: Partial<State>) => void;
   loadInitial: () => Promise<void>;
@@ -80,6 +81,7 @@ export const useStore = create<State>((set, get) => ({
   terrain3d: false,
   camera: null,
   lastReroute: null,
+  helpOpen: false,
 
   set: (partial) => set(partial),
 

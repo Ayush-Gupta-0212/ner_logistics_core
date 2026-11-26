@@ -5,3 +5,4 @@ pytest-asyncio==1.4.0
 # channels.testing imports Daphne's live-server helper; tests only (the app runs on Uvicorn)
 daphne==4.2.3
 hypothesis==6.170.17
+playwright==1.65.2  # scripts/demo_screenshots.py drives the installed Microsoft Edge

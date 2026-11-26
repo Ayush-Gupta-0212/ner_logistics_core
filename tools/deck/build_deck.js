@@ -1,0 +1,422 @@
+// Builds docs/presentation/NER-Control-Tower.pptx from the demo screenshots.
+//
+//   backend\.venv\Scripts\python.exe tools\deck\prepare_images.py   (after scripts\demo_screenshots.py)
+//   node tools\deck\build_deck.js
+//
+// Visual language: the app's own road-status colours (teal open, amber restricted, rose blocked) as dots and
+// pills, real screenshots in a dark "screen" frame, dark slides for the title / demo / close, light elsewhere.
+
+const path = require("path");
+const pptxgen = require("pptxgenjs");
+const { applyTheme } = require("./apply_theme.js");
+
+const OUT = path.resolve(__dirname, "../../docs/presentation/NER-Control-Tower.pptx");
+const IMG = (name) => path.join(__dirname, "img", `${name}.jpg`);
+const TESTS = process.env.DECK_TESTS || "31";
+
+const THEME = {
+  name: "NER Control Tower",
+  headFontFace: "Segoe UI Semibold",
+  bodyFontFace: "Segoe UI",
+  colors: {
+    dk1: "0F172A", lt1: "FFFFFF", dk2: "0B1220", lt2: "EEF2F6",
+    accent1: "0E7490", accent2: "14B8A6", accent3: "F59E0B", accent4: "E11D48", accent5: "64748B", accent6: "22D3EE",
+    hlink: "0E7490", folHlink: "64748B",
+  },
+};
+const HEX = THEME.colors;
+
+const pres = new pptxgen();
+pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in
+pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
+pres.title = "NER Logistics Control Tower";
+pres.subject = "Live road status, rerouting and disruption risk for North-East India's hill highways";
+const C = pres.SchemeColor;
+const S = pres.shapes;
+const HEAD = "+mj-lt"; // theme heading font, for big numbers
+
+const STATUS = { open: C.accent2, restricted: C.accent3, blocked: C.accent4 };
+
+// ---------------------------------------------------------------- layouts
+const titlePh = (color) => ({
+  placeholder: {
+    options: { name: "title", type: "title", x: 0.6, y: 0.42, w: 12.1, h: 0.85, fontSize: 34, bold: true, color, align: "left", valign: "middle", margin: 0 },
+    text: "",
+  },
+});
+const footer = (color) => ({ text: { text: "NER Logistics Control Tower", options: { x: 0.6, y: 6.98, w: 6, h: 0.3, fontSize: 10, color, margin: 0 } } });
+const number = (color) => ({ x: 12.15, y: 6.98, w: 0.55, h: 0.3, fontSize: 10, color, align: "right" });
+
+pres.defineSlideMaster({ title: "COVER_DARK", background: { color: C.text2 }, objects: [] });
+pres.defineSlideMaster({ title: "CONTENT_LIGHT", background: { color: C.background1 }, objects: [titlePh(C.text1), footer(C.accent5)], slideNumber: number(C.accent5) });
+pres.defineSlideMaster({ title: "CONTENT_DARK", background: { color: C.text2 }, objects: [titlePh(C.background1), footer(C.accent5)], slideNumber: number(C.accent5) });
+
+// ---------------------------------------------------------------- building blocks
+function screen(slide, img, x, y, w, h, { dark = false, name = "screenshot", alt = "" } = {}) {
+  slide.addShape(S.ROUNDED_RECTANGLE, {
+    x: x - 0.07, y: y - 0.07, w: w + 0.14, h: h + 0.14, rectRadius: 0.09,
+    fill: { color: C.text2 }, line: { color: dark ? "243247" : HEX.dk2, width: 1 },
+    shadow: { type: "outer", color: "000000", blur: 14, offset: 5, angle: 90, opacity: dark ? 0.55 : 0.3 },
+    objectName: `${name} frame`,
+  });
+  slide.addImage({ path: img, x, y, w, h, altText: alt, objectName: name });
+}
+
+function dotRow(slide, x, y, w, color, head, body, { dark = false, h = 1.05, size = 17 } = {}) {
+  slide.addShape(S.OVAL, { x, y: y + 0.09, w: 0.2, h: 0.2, fill: { color }, line: { type: "none" }, objectName: `${head} marker` });
+  slide.addText(
+    [
+      { text: head, options: { bold: true, fontSize: size, color: dark ? C.background1 : C.text1, breakLine: true } },
+      { text: body, options: { fontSize: size - 3, color: dark ? C.background2 : C.accent5 } },
+    ],
+    { x: x + 0.38, y, w: w - 0.38, h, margin: 0, valign: "top", paraSpaceAfter: 3, isTextBox: true, objectName: head },
+  );
+}
+
+function stat(slide, x, y, w, value, label, { color = C.accent1, dark = false, size = 44, labelSize = 14 } = {}) {
+  slide.addText(value, { x, y, w, h: size / 52, fontSize: size, bold: true, fontFace: HEAD, color, margin: 0, valign: "bottom", isTextBox: true, objectName: `stat ${value}` });
+  slide.addText(label, { x, y: y + size / 52 + 0.05, w, h: 0.62, fontSize: labelSize, color: dark ? C.background2 : C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: `stat label ${value}` });
+}
+
+function pill(slide, x, y, w, text, fill, { h = 0.34, size = 10, color = C.text2 } = {}) {
+  slide.addShape(S.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: h / 2, fill: { color: fill }, line: { type: "none" }, objectName: `${text} pill` });
+  slide.addText(text, { x, y, w, h, fontSize: size, bold: true, color, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `${text} pill text` });
+}
+
+function card(slide, x, y, w, h, { fill = C.background2, name = "card" } = {}) {
+  slide.addShape(S.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.12, fill: { color: fill }, line: { type: "none" }, objectName: name });
+}
+
+function caption(slide, text, x, y, w, { dark = false } = {}) {
+  slide.addText(text, { x, y, w, h: 0.32, fontSize: 11, italic: true, color: dark ? C.background2 : C.accent5, margin: 0, isTextBox: true, objectName: "caption" });
+}
+
+// ---------------------------------------------------------------- 1. cover
+pres.addSection({ title: "Introduction" });
+{
+  const s = pres.addSlide({ masterName: "COVER_DARK", sectionTitle: "Introduction" });
+  s.addImage({ path: IMG("hero"), x: 6.9, y: 0, w: 6.433, h: 7.5, sizing: { type: "cover", w: 6.433, h: 7.5 }, altText: "NH-10 corridor on a dark terrain map, with a blocked section in red and rerouted trucks", objectName: "hero" });
+  s.addText("INT253 · DJANGO PROJECT", { x: 0.7, y: 1.45, w: 5.8, h: 0.35, fontSize: 12, bold: true, charSpacing: 3, color: C.accent6, margin: 0, isTextBox: true, objectName: "eyebrow" });
+  s.addText("NER Logistics Control Tower", { x: 0.7, y: 1.85, w: 5.9, h: 1.85, fontSize: 46, bold: true, fontFace: HEAD, color: C.background1, margin: 0, valign: "top", isTextBox: true, objectName: "cover title" });
+  s.addText("Live road status, instant rerouting and disruption risk for North-East India's hill highways", { x: 0.7, y: 3.8, w: 5.7, h: 1.0, fontSize: 18, color: C.background2, margin: 0, valign: "top", isTextBox: true, objectName: "cover subtitle" });
+  pill(s, 0.7, 5.05, 1.05, "OPEN", STATUS.open);
+  pill(s, 1.9, 5.05, 1.55, "RESTRICTED", STATUS.restricted);
+  pill(s, 3.6, 5.05, 1.25, "BLOCKED", STATUS.blocked, { color: C.background1 });
+  s.addText("Problem statement SIH26002 · Ministry of Development of North Eastern Region", { x: 0.7, y: 6.2, w: 5.9, h: 0.3, fontSize: 11, color: C.accent5, margin: 0, isTextBox: true, objectName: "context" });
+  s.addText("Your name · Registration number", { x: 0.7, y: 6.6, w: 5.9, h: 0.35, fontSize: 13, color: C.background2, margin: 0, isTextBox: true, objectName: "presenter" });
+  s.addNotes("Introduce yourself. One sentence: this is a control tower for the hill highways of North-East India that shows which roads are open, reroutes trucks the moment a road closes, and warns when a section is likely to fail. Built with Django, PostGIS and React. Then move to the problem.");
+}
+
+// ---------------------------------------------------------------- 2. problem
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Introduction" });
+  s.addText("A closed hill road goes unseen for hours", { placeholder: "title" });
+  dotRow(s, 0.6, 1.75, 6.3, STATUS.blocked, "Monsoon landslides cut the lifelines", "NH-10 to Sikkim and NH-6 / NH-27 to the Barak valley run through landslide-prone gorges.", { h: 1.15 });
+  dotRow(s, 0.6, 3.15, 6.3, STATUS.restricted, "Road status travels by phone", "Calls and WhatsApp messages: late, unverified and scattered across departments.", { h: 1.15 });
+  dotRow(s, 0.6, 4.55, 6.3, STATUS.open, "Trucks find out at the block", "Fuel, rice and medicine wait, and nobody knows the legal detour for a heavy truck.", { h: 1.15 });
+  card(s, 7.55, 1.6, 5.15, 4.75, { name: "stats card" });
+  stat(s, 7.95, 1.85, 4.4, "89 km", "Sevoke to Gangtok on NH-10: 3.9 h by truck");
+  stat(s, 7.95, 3.3, 4.4, "+84 km", "Detour via NH-717A when the Teesta gorge closes", { color: C.accent4 });
+  stat(s, 7.95, 4.75, 4.4, "8.1 h", "Trip time on that detour, if the driver even knows it", { color: C.accent3 });
+  caption(s, "Computed by this project on the OpenStreetMap road network.", 7.55, 6.45, 5.15);
+  s.addNotes("The North-East depends on a few hill highways. NH-10 is Sikkim's main road link; NH-6 and NH-27 connect Guwahati to Silchar. Every monsoon, landslides close them. Today the information moves by phone calls, so trucks drive up to the block and wait. The numbers on the right come from our own network analysis: closing the Teesta gorge turns an 89 km trip into a 174 km detour.");
+}
+
+// ---------------------------------------------------------------- 3. solution
+pres.addSection({ title: "The system" });
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "The system" });
+  s.addText("One live screen for roads, trucks and risk", { placeholder: "title" });
+  screen(s, IMG("03-scenario-start"), 0.6, 1.6, 7.3, 4.106, { name: "control tower", alt: "Control Tower: map of NH-10 with trucks, KPI strip, alert feed and route planner" });
+  caption(s, "The Control Tower at the start of the demo: 16 simulated convoys on NH-10.", 0.6, 5.9, 7.3);
+  dotRow(s, 8.4, 1.6, 4.35, STATUS.open, "Live road status", "Every change is an event; the newest observation wins, even when it syncs late.");
+  dotRow(s, 8.4, 2.75, 4.35, C.accent1, "Instant rerouting", "Only the affected trucks, from their next junction, within weight limits.");
+  dotRow(s, 8.4, 3.9, 4.35, STATUS.restricted, "Disruption risk", "Rain and terrain give each section a score, with plain-language reasons.");
+  dotRow(s, 8.4, 5.05, 4.35, C.accent5, "Live fleet", "Convoys move on real roads; dead zones show last-seen positions.");
+  s.addNotes("This is the whole product on one screen. Top: live KPIs. Left: alerts. Right: details and the route planner. The map shows every section coloured by status, and the glow is disruption risk. Four ideas: status is an event log, rerouting is instant and vehicle-aware, risk is explained, and the fleet is live.");
+}
+
+// ---------------------------------------------------------------- 4. demo storyline
+{
+  const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "The system" });
+  s.addText("Live demo: Monsoon Night on NH-10", { placeholder: "title" });
+  const steps = [
+    ["Evening traffic", "16 convoys on NH-10, every section open", STATUS.open],
+    ["Heavy-rain alert", "8 gorge sections jump to HIGH risk, with reasons", STATUS.restricted],
+    ["Landslide at Melli", "Section blocked; 10 trucks rerouted in under a second", STATUS.blocked],
+    ["10 t Bailey bridge", "Heavy trucks reroute or hold at a staging point", STATUS.restricted],
+    ["One lane cleared", "Held trucks resume; detours dropped, about 20 h saved", STATUS.restricted],
+    ["Road reopened", "Every section open again", STATUS.open],
+  ];
+  const x0 = 0.75, step = 2.05, cy = 2.25, d = 0.62;
+  s.addShape(S.LINE, { x: x0 + d / 2, y: cy + d / 2, w: step * 5, h: 0, line: { color: "334155", width: 2 }, objectName: "timeline" });
+  steps.forEach(([title, text, color], i) => {
+    const x = x0 + i * step;
+    s.addShape(S.OVAL, { x, y: cy, w: d, h: d, fill: { color }, line: { color: HEX.dk2, width: 3 }, objectName: `step ${i + 1}` });
+    s.addText(String(i + 1), { x, y: cy, w: d, h: d, fontSize: 17, bold: true, fontFace: HEAD, color: i === 2 ? C.background1 : C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `step ${i + 1} number` });
+    s.addText(
+      [
+        { text: title, options: { bold: true, fontSize: 15, color: C.background1, breakLine: true } },
+        { text, options: { fontSize: 13, color: C.background2 } },
+      ],
+      { x: x - 0.05, y: cy + 0.85, w: 1.9, h: 1.9, margin: 0, valign: "top", paraSpaceAfter: 4, isTextBox: true, objectName: `step ${i + 1} text` },
+    );
+  });
+  card(s, 0.6, 5.35, 12.1, 0.95, { fill: "162133", name: "keys card" });
+  s.addText(
+    [
+      { text: "Presenter keys   ", options: { bold: true, color: C.accent6 } },
+      { text: "N next step  ·  R reset  ·  1 / 2 / 3 cameras  ·  T 3D terrain  ·  P projector theme  ·  ? about", options: { color: C.background1 } },
+    ],
+    { x: 0.95, y: 5.35, w: 11.5, h: 0.95, fontSize: 15, valign: "middle", margin: 0, isTextBox: true, objectName: "keys" },
+  );
+  s.addNotes("Switch to the browser now. Sign in as control room, choose Monsoon Night on NH-10 and press Start, then N for each step. Talk over each step using this timeline. If anything goes wrong, press R to reset and continue from the slides that follow, which show each step.");
+}
+
+// ---------------------------------------------------------------- 5. landslide
+{
+  const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "The system" });
+  s.addText("Landslide: 10 trucks rerouted in under a second", { placeholder: "title" });
+  screen(s, IMG("05-landslide-reroute"), 0.6, 1.55, 8.4, 4.725, { dark: true, name: "landslide", alt: "Melli to Rangpo section blocked in red; alert feed lists ten rerouted trucks" });
+  stat(s, 9.55, 1.55, 3.2, "< 1 s", "to reroute all 10 affected trucks", { color: C.accent6, dark: true, size: 40 });
+  stat(s, 9.55, 3.15, 3.2, "0", "trucks left without a route", { color: C.accent2, dark: true, size: 40 });
+  stat(s, 9.55, 4.75, 3.2, "8 h", "of driving to the block and back, avoided", { color: C.accent3, dark: true, size: 40 });
+  s.addNotes("A field report closes Melli to Rangpo. Only the trucks whose remaining route crosses that section are rerouted, starting from their next junction so nobody U-turns mid-road. Trucks already inside the closed stretch back out the way they came. The alert feed shows each truck and its extra time.");
+}
+
+// ---------------------------------------------------------------- 6. bridge
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "The system" });
+  s.addText("Vehicle-aware routes around a 10 t bridge", { placeholder: "title" });
+  screen(s, IMG("06-bridge-limit"), 0.6, 1.6, 7.6, 4.275, { name: "bridge limit", alt: "Bailey bridge limited to 10 t: heavy trucks holding, lighter trucks rerouted" });
+  caption(s, "Step 4: three heavy trucks hold near Melli – Rangpo; lighter trucks continue on NH-717A.", 0.6, 6.05, 7.6);
+  dotRow(s, 8.7, 1.6, 4.05, STATUS.restricted, "Bridge limits from OSM and inspectors", "A 25 t tanker is never sent over a 10 t Bailey bridge.", { h: 1.25 });
+  dotRow(s, 8.7, 3.0, 4.05, STATUS.blocked, "No legal road? Hold, with a reason", "The truck waits at the nearest staging point instead of driving into a dead end.", { h: 1.25 });
+  dotRow(s, 8.7, 4.4, 4.05, STATUS.open, "Roads reopen, trucks come back", "Held trucks resume and detours are dropped automatically.", { h: 1.25 });
+  s.addNotes("The detour has a weak Bailey bridge. The same request gives different answers for different vehicles: light trucks keep using the detour, heavy trucks get another route or hold at a staging point, with the reason shown. When a lane reopens, held trucks resume and trucks on long detours switch back.");
+}
+
+// ---------------------------------------------------------------- 7. risk
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "The system" });
+  s.addText("Risk is flagged early, with its reasons", { placeholder: "title" });
+  card(s, 0.6, 1.6, 5.0, 1.15, { name: "formula card" });
+  s.addText(
+    [
+      { text: "risk = σ( ", options: { color: C.accent5 } },
+      { text: "rain 72 h + forecast 24 h + soil moisture + slope + bends + relief", options: { color: C.text1 } },
+      { text: " )", options: { color: C.accent5 } },
+    ],
+    { x: 0.85, y: 1.6, w: 4.6, h: 1.15, fontSize: 15, valign: "middle", margin: 0, isTextBox: true, objectName: "formula" },
+  );
+  dotRow(s, 0.6, 3.05, 5.0, C.accent1, "Live inputs", "Rainfall and soil moisture from Open-Meteo, refreshed hourly by Celery beat.", { h: 1.1 });
+  dotRow(s, 0.6, 4.2, 5.0, STATUS.restricted, "Terrain inputs", "Grades, bends and relief from the Copernicus 30 m elevation model.", { h: 1.1 });
+  dotRow(s, 0.6, 5.35, 5.0, STATUS.blocked, "Advisory only", "A high score warns the control room; it never closes a road.", { h: 1.1 });
+  screen(s, IMG("04-heavy-rain-risk"), 6.05, 1.6, 6.7, 3.77, { name: "risk map", alt: "Gorge sections glowing with high disruption risk after heavy rain" });
+  screen(s, IMG("panel-risk"), 10.45, 3.55, 2.0, 3.05, { name: "risk panel", alt: "Section panel: HIGH 0.95, rain 175 mm in 72 h, steep grades, saturated soil" });
+  s.addNotes("Risk v0 is a transparent heuristic, not a black box: rainfall in the last 72 hours, the forecast, soil moisture, and terrain from a 30 m elevation model. Each section shows its score and the reasons in plain words. It is advisory: it never changes road status on its own. A machine-learning model is planned, and will only replace this if it beats it on held-out data.");
+}
+
+// ---------------------------------------------------------------- 8. architecture
+pres.addSection({ title: "How it is built" });
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("How the pieces fit together", { placeholder: "title" });
+  const layers = [
+    ["Clients", [["Control Tower", "React 19 · MapLibre GL"], ["Field & driver app", "Offline PWA (Phase 5)"]]],
+    ["Django 5.2 · ASGI", [["REST API", "DRF + OpenAPI docs"], ["WebSockets", "Channels, sequence numbers"], ["Domain services", "status events · routing"]]],
+    ["Background", [["Fleet simulator", "SimClock · convoys · scenarios"], ["Celery worker + beat", "weather · risk scoring"]]],
+    ["Data", [["PostgreSQL + PostGIS", "pgRouting · 85k segments"], ["Redis (Memurai)", "channel layer · broker · cache"], ["Routing graphs", "in memory · SciPy"]]],
+  ];
+  const top = 1.55, rowH = 1.05, gap = 0.3, x0 = 2.45, x1 = 10.6;
+  layers.forEach(([label, boxes], r) => {
+    const y = top + r * (rowH + gap);
+    s.addText(label, { x: 0.6, y, w: 1.7, h: rowH, fontSize: 14, bold: true, color: r === 1 ? C.accent1 : C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `${label} label` });
+    const bw = (x1 - x0 - 0.2 * (boxes.length - 1)) / boxes.length;
+    boxes.forEach(([head, sub], i) => {
+      const x = x0 + i * (bw + 0.2);
+      const main = r === 1;
+      s.addShape(S.ROUNDED_RECTANGLE, { x, y, w: bw, h: rowH, rectRadius: 0.1, fill: { color: main ? C.accent1 : C.background2 }, line: { type: "none" }, objectName: `${head} box` });
+      s.addText(
+        [
+          { text: head, options: { bold: true, fontSize: 15, color: main ? C.background1 : C.text1, breakLine: true } },
+          { text: sub, options: { fontSize: 12, color: main ? C.background2 : C.accent5 } },
+        ],
+        { x: x + 0.2, y, w: bw - 0.4, h: rowH, valign: "middle", margin: 0, isTextBox: true, objectName: `${head} text` },
+      );
+    });
+    if (r < layers.length - 1) {
+      s.addShape(S.LINE, { x: (x0 + x1) / 2, y: y + rowH + 0.03, w: 0, h: gap - 0.06, line: { color: HEX.accent5, width: 1.5, beginArrowType: "triangle", endArrowType: "triangle" }, objectName: `link ${r}` });
+    }
+  });
+  card(s, 10.95, 1.55, 1.75, 5.25, { name: "inputs card" });
+  s.addText(
+    [
+      { text: "Open data in", options: { bold: true, fontSize: 15, color: C.text1, breakLine: true } },
+      { text: "OpenStreetMap roads", options: { fontSize: 12, color: C.accent5, breakLine: true } },
+      { text: "Copernicus terrain", options: { fontSize: 12, color: C.accent5, breakLine: true } },
+      { text: "Open-Meteo weather", options: { fontSize: 12, color: C.accent5 } },
+    ],
+    { x: 11.15, y: 1.55, w: 1.45, h: 5.25, valign: "middle", margin: 0, paraSpaceAfter: 14, isTextBox: true, objectName: "inputs" },
+  );
+  s.addNotes("Four layers. The browser talks to Django over REST for queries and a WebSocket for live events. Django runs on Uvicorn as an ASGI app, so the same process serves HTTP and WebSockets through Channels. Long-running work is outside the request cycle: a simulator process moves trucks, and Celery fetches weather and scores risk every hour. PostgreSQL with PostGIS stores the road network; Redis carries live events and Celery jobs. Routing runs on in-memory graphs built from the database.");
+}
+
+// ---------------------------------------------------------------- 9. django
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("What Django does here", { placeholder: "title" });
+  const apps = [
+    ["gis_network", "GeoDjango models, network build, routing"],
+    ["telemetry", "Trips, fleet simulator, scenario engine"],
+    ["incidents", "Field reports, disruptions, verification"],
+    ["risk_engine", "Weather ingestion and risk scoring"],
+    ["accounts", "Custom User with roles, JWT sign-in"],
+    ["core", "Realtime events and WebSocket consumers"],
+  ];
+  const cw = 3.3, ch = 1.32;
+  apps.forEach(([name, text], i) => {
+    const x = 0.6 + (i % 2) * (cw + 0.25), y = 1.6 + Math.floor(i / 2) * (ch + 0.22);
+    card(s, x, y, cw, ch, { name: `${name} card` });
+    s.addText(
+      [
+        { text: `apps.${name}`, options: { bold: true, fontSize: 15, fontFace: "Consolas", color: C.accent1, breakLine: true } },
+        { text, options: { fontSize: 13, color: C.text1 } },
+      ],
+      { x: x + 0.22, y, w: cw - 0.44, h: ch, valign: "middle", margin: 0, paraSpaceAfter: 3, isTextBox: true, objectName: `${name} text` },
+    );
+  });
+  screen(s, IMG("13-api-docs"), 7.75, 1.6, 4.95, 2.785, { name: "api docs", alt: "Swagger UI listing the project's REST endpoints" });
+  dotRow(s, 7.75, 4.65, 4.95, C.accent1, "REST + live events", "DRF with OpenAPI docs; Channels pushes changes over WebSockets.", { h: 0.85, size: 15 });
+  dotRow(s, 7.75, 5.55, 4.95, STATUS.open, `${TESTS} automated tests`, "pytest + Hypothesis; management commands build, check and benchmark.", { h: 0.85, size: 15 });
+  s.addNotes("Six Django apps, each with one job. GeoDjango gives spatial fields and indexes. DRF serves the API and drf-spectacular documents it at /api/docs. Channels handles WebSockets, Celery beat runs hourly jobs, and management commands build the road network, check it, benchmark routing and run the simulator. A custom User model carries roles: control room, field officer, driver.");
+}
+
+// ---------------------------------------------------------------- 10. routing performance
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("Routing: from 145 ms to 29 ms", { placeholder: "title" });
+  s.addChart(
+    pres.charts.BAR,
+    [
+      { name: "pgRouting (before)", labels: ["NH-10 · 23.6k road segments", "NH-27 · 61.1k road segments"], values: [56, 145] },
+      { name: "In-memory engine (now)", labels: ["NH-10 · 23.6k road segments", "NH-27 · 61.1k road segments"], values: [12, 29] },
+    ],
+    {
+      x: 0.6, y: 1.55, w: 7.3, h: 4.95, barDir: "col", barGapWidthPct: 60,
+      chartColors: ["94A3B8", HEX.accent1],
+      showTitle: true, title: "p95 route compute time, 200 random trips", titleFontSize: 14, titleColor: C.text1, titleFontFace: "+mn-lt",
+      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: '0" ms"', dataLabelFontSize: 13, dataLabelColor: C.text1, dataLabelFontFace: "+mn-lt",
+      showLegend: true, legendPos: "b", legendFontSize: 12, legendColor: C.accent5, legendFontFace: "+mn-lt",
+      valAxisMaxVal: 160, valAxisMinVal: 0, valAxisLabelFormatCode: '0" ms"', valAxisLabelFontSize: 11, valAxisLabelColor: C.accent5, valAxisLabelFontFace: "+mn-lt",
+      catAxisLabelFontSize: 12, catAxisLabelColor: C.text1, catAxisLabelFontFace: "+mn-lt",
+      valGridLine: { color: "E2E8F0", size: 0.5 }, catGridLine: { style: "none" }, catAxisLineShow: false, valAxisLineShow: false,
+      objectName: "routing chart", altText: "p95 routing time: NH-10 56 ms to 12 ms, NH-27 145 ms to 29 ms",
+    },
+  );
+  dotRow(s, 8.4, 1.6, 4.35, C.accent5, "The bottleneck", "pgRouting rebuilt the graph from SQL on every request: 40-80 ms on 61k segments.", { h: 1.3 });
+  dotRow(s, 8.4, 3.05, 4.35, C.accent1, "The fix", "Each corridor's graph lives in memory (SciPy); road status and truck weight apply per request.", { h: 1.3 });
+  dotRow(s, 8.4, 4.5, 4.35, STATUS.open, "Checked against pgRouting", "A property test confirms both find equally fast routes under random closures.", { h: 1.3 });
+  caption(s, "Target: p95 under 100 ms. Met on both corridors (docs/benchmarks/routing.md).", 8.4, 6.0, 4.35);
+  s.addNotes("Our target was 95% of routes under 100 ms. The first version used pgRouting inside PostgreSQL, and on the bigger NH-27 network it took 145 ms. Profiling showed Dijkstra itself was 5 ms; the time went into rebuilding the graph from SQL on every call. So each server process now keeps the corridor graph in memory with SciPy and applies live road status per request. Result: 12 ms and 29 ms. pgRouting is kept as the reference, and a property test checks both engines agree.");
+}
+
+// ---------------------------------------------------------------- 11. data
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("Real road data, checked automatically", { placeholder: "title" });
+  [["84,782", "road segments"], ["1,896", "bridges"], ["28", "named sections"], ["2", "pilot corridors"]].forEach(([v, l], i) => {
+    stat(s, 0.6 + i * 3.08, 1.55, 2.8, v, l, { size: 44 });
+  });
+  const chips = ["OpenStreetMap (Overpass)", "osm2pgrouting", "Sections & bridges", "Copernicus DEM slopes", "Seed dump · 10 s restore"];
+  const cw = 2.1, gap = 0.4, y = 3.35;
+  chips.forEach((t, i) => {
+    const x = 0.6 + i * (cw + gap);
+    s.addShape(S.ROUNDED_RECTANGLE, { x, y, w: cw, h: 0.78, rectRadius: 0.1, fill: { color: i === 4 ? C.accent1 : C.background2 }, line: { type: "none" }, objectName: `${t} chip` });
+    s.addText(t, { x: x + 0.1, y, w: cw - 0.2, h: 0.78, fontSize: 13, bold: true, color: i === 4 ? C.background1 : C.text1, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `${t} chip text` });
+    if (i < chips.length - 1) s.addShape(S.LINE, { x: x + cw + 0.06, y: y + 0.39, w: gap - 0.12, h: 0, line: { color: HEX.accent5, width: 1.5, endArrowType: "triangle" }, objectName: `pipeline arrow ${i}` });
+  });
+  const checks = [
+    ["Sevoke → Gangtok", "89 km, 97% on NH-10 (ref. 80–110 km)"],
+    ["Teesta gorge closed", "Detour found: 174 km via NH-717A"],
+    ["Jorabat → Silchar", "302 km on NH-6; 388 km via NH-27 when it closes"],
+  ];
+  checks.forEach(([head, text], i) => {
+    const x = 0.6 + i * 4.08;
+    card(s, x, 4.65, 3.85, 1.3, { name: `${head} card` });
+    dotRow(s, x + 0.25, 4.85, 3.4, STATUS.open, head, text, { h: 1.2, size: 15 });
+  });
+  caption(s, "python manage.py check_network runs these gates after every network build.", 0.6, 6.2, 12.1);
+  s.addNotes("The road network is real: downloaded from OpenStreetMap, converted to a routable graph with osm2pgrouting, cut into named sections between towns, and given slopes from the Copernicus elevation model. The whole build is one command and is saved as a seed that restores in ten seconds. An automated gate checks the result against known distances and checks that a detour exists when a main road closes.");
+}
+
+// ---------------------------------------------------------------- 12. honesty
+pres.addSection({ title: "Wrap-up" });
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Wrap-up" });
+  s.addText("Real versus simulated, stated openly", { placeholder: "title" });
+  const cols = [
+    ["Real", STATUS.open, ["Road network: OpenStreetMap, 84.8k segments", "Terrain: Copernicus GLO-30 elevation", "Routing and rerouting logic", "Live rainfall and soil moisture (Open-Meteo)"]],
+    ["Simulated", STATUS.restricted, ["Trucks, cargo and GPS positions", "Scenario rainfall, landslide and bridge limit", "Telecom dead zones", "All of it labelled SIMULATED on screen"]],
+  ];
+  cols.forEach(([head, color, items], i) => {
+    const x = 0.6 + i * 6.2;
+    card(s, x, 1.6, 5.9, 3.0, { name: `${head} card` });
+    pill(s, x + 0.3, 1.85, 1.5, head.toUpperCase(), color, { color: C.text2 });
+    s.addText(items.map((t, j) => ({ text: t, options: { bullet: true, breakLine: j < items.length - 1 } })),
+      { x: x + 0.3, y: 2.4, w: 5.3, h: 2.5, fontSize: 16, color: C.text1, paraSpaceAfter: 8, valign: "top", margin: 0, isTextBox: true, objectName: `${head} list` });
+  });
+  card(s, 0.6, 4.95, 12.1, 1.2, { fill: C.text2, name: "governance card" });
+  s.addText(
+    [
+      { text: "Governance   ", options: { bold: true, color: C.accent6 } },
+      { text: "The risk model never closes a road. Status changes only through the control room or verified field reports, and every change is an event that can be audited.", options: { color: C.background1 } },
+    ],
+    { x: 0.95, y: 4.95, w: 11.45, h: 1.2, fontSize: 15, valign: "middle", margin: 0, isTextBox: true, objectName: "governance" },
+  );
+  s.addNotes("Be upfront: the trucks and incidents are simulated, because we do not have access to real fleet GPS. Everything about roads, terrain, routing and weather is real. The screen says SIMULATED wherever it applies. And the system never lets the model close a road on its own.");
+}
+
+// ---------------------------------------------------------------- 13. roadmap
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "Wrap-up" });
+  s.addText("What comes next", { placeholder: "title" });
+  const items = [
+    ["P5", "Offline field app", "Officers report a landslide with photo and GPS without signal; it syncs exactly once. Two independent reports verify it.", "Backend built", STATUS.restricted],
+    ["P6", "ML risk model", "Train on dated landslide records and past rainfall; explain each score; ship only if it beats the heuristic.", "Planned", C.accent5],
+    ["P7", "Accessibility", "Which villages and health centres are cut off by a closure, and how much longer the trip becomes.", "Planned", C.accent5],
+    ["P8", "Demo hardening", "Offline maps, one-click preflight and reset, and an end-to-end test of the whole scenario.", "Started", STATUS.open],
+  ];
+  const cw = 2.85, gap = 0.233;
+  items.forEach(([phase, title, text, status, color], i) => {
+    const x = 0.6 + i * (cw + gap);
+    card(s, x, 1.6, cw, 4.2, { name: `${phase} card` });
+    s.addText(phase, { x: x + 0.3, y: 1.85, w: 1.2, h: 0.6, fontSize: 28, bold: true, fontFace: HEAD, color: C.accent1, margin: 0, isTextBox: true, objectName: `${phase} label` });
+    s.addText(title, { x: x + 0.3, y: 2.55, w: cw - 0.6, h: 0.5, fontSize: 18, bold: true, color: C.text1, margin: 0, isTextBox: true, objectName: `${phase} title` });
+    s.addText(text, { x: x + 0.3, y: 3.15, w: cw - 0.6, h: 2.3, fontSize: 14, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: `${phase} text` });
+    pill(s, x + 0.3, 5.1, 1.65, status, color, { color: color === C.accent5 ? C.background1 : C.text2 });
+  });
+  s.addNotes("Phases 0 to 4 are done: the network, routing, the control tower, the live fleet and the demo. Next is the offline field app, where officers report from places with no signal and reports sync when a bar appears; its backend is already built. Then a machine-learning risk model, an accessibility view of which villages are cut off, and hardening for live demos.");
+}
+
+// ---------------------------------------------------------------- 14. close
+{
+  const s = pres.addSlide({ masterName: "COVER_DARK", sectionTitle: "Wrap-up" });
+  s.addImage({ path: IMG("closing"), x: 6.9, y: 0, w: 6.433, h: 7.5, sizing: { type: "cover", w: 6.433, h: 7.5 }, altText: "NH-10 after the road reopened, trucks back on the main road", objectName: "closing image" });
+  s.addText("Thank you", { x: 0.7, y: 2.2, w: 5.9, h: 1.2, fontSize: 54, bold: true, fontFace: HEAD, color: C.background1, margin: 0, isTextBox: true, objectName: "thanks" });
+  s.addText("Questions?", { x: 0.7, y: 3.4, w: 5.9, h: 0.7, fontSize: 28, color: C.accent6, margin: 0, isTextBox: true, objectName: "questions" });
+  s.addText(
+    [
+      { text: "Run it locally", options: { bold: true, color: C.background1, breakLine: true } },
+      { text: "scripts\\start-dev.cmd, then open http://localhost:5173", options: { color: C.background2 } },
+    ],
+    { x: 0.7, y: 4.6, w: 5.9, h: 0.9, fontSize: 14, margin: 0, valign: "top", isTextBox: true, objectName: "run it" },
+  );
+  s.addNotes("Thank the audience and invite questions. Keep the browser open on the Control Tower so you can answer by showing: click a section for its risk reasons, click a truck for its reroutes, or use the route planner with a different vehicle.");
+}
+
+(async () => {
+  await pres.writeFile({ fileName: OUT });
+  await applyTheme(OUT, THEME);
+  console.log("wrote", OUT);
+})();

@@ -1,0 +1,1 @@
+{"name":"ner-deck","private":true,"version":"1.0.0","description":"Builds docs/presentation/NER-Control-Tower.pptx","dependencies":{"pptxgenjs":"^4.0.1"}}
