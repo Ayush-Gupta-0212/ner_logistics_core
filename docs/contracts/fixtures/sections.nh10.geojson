@@ -1,0 +1,95 @@
+{
+  "type": "FeatureCollection",
+  "fixture": true,
+  "seq": 0,
+  "note": "FAKE data for frontend development. Geometry and chainage are approximate; statuses and risk are made up.",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "nh10-s01",
+      "geometry": { "type": "LineString", "coordinates": [[88.4775, 26.8970], [88.4650, 26.9230], [88.4520, 26.9470]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Sevoke – Kalijhora",
+        "chainage_from_km": 0, "chainage_to_km": 14,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.35, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 24°", "3-day rain 38 mm"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s02",
+      "geometry": { "type": "LineString", "coordinates": [[88.4520, 26.9470], [88.4380, 26.9750], [88.4260, 27.0000]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Kalijhora – Rambi",
+        "chainage_from_km": 14, "chainage_to_km": 28,
+        "status": "RESTRICTED", "restriction": { "one_lane": true, "max_weight_t": null },
+        "status_reason": "Road sinking, one lane open", "status_captured_at": "2026-11-23T07:15:00+05:30",
+        "risk": { "score": 0.72, "level": "HIGH", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["3-day rain 142 mm", "slope 38°", "2 past slides within 1 km"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s03",
+      "geometry": { "type": "LineString", "coordinates": [[88.4260, 27.0000], [88.4290, 27.0300], [88.4320, 27.0600]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Rambi – Teesta Bazaar",
+        "chainage_from_km": 28, "chainage_to_km": 40,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.55, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 31°", "3-day rain 96 mm"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s04",
+      "geometry": { "type": "LineString", "coordinates": [[88.4320, 27.0600], [88.4510, 27.0740], [88.4700, 27.0880]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Teesta Bazaar – Melli",
+        "chainage_from_km": 40, "chainage_to_km": 48,
+        "status": "BLOCKED", "restriction": null,
+        "status_reason": "Landslide debris across both lanes", "status_captured_at": "2026-11-23T02:40:00+05:30",
+        "risk": { "score": 0.88, "level": "HIGH", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["3-day rain 142 mm", "slope 41°", "3 past slides within 1 km"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s05",
+      "geometry": { "type": "LineString", "coordinates": [[88.4700, 27.0880], [88.5000, 27.1330], [88.5300, 27.1770]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Melli – Rangpo",
+        "chainage_from_km": 48, "chainage_to_km": 64,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.30, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 22°"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s06",
+      "geometry": { "type": "LineString", "coordinates": [[88.5300, 27.1770], [88.5130, 27.2050], [88.4970, 27.2330]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Rangpo – Singtam",
+        "chainage_from_km": 64, "chainage_to_km": 76,
+        "status": "RESTRICTED", "restriction": { "one_lane": false, "max_weight_t": 10 },
+        "status_reason": "Bailey bridge load limit 10 t", "status_captured_at": "2026-11-20T10:00:00+05:30",
+        "risk": { "score": 0.22, "level": "LOW", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 18°"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh10-s07",
+      "geometry": { "type": "LineString", "coordinates": [[88.4970, 27.2330], [88.5920, 27.2900], [88.6120, 27.3300]] },
+      "properties": {
+        "corridor": "nh10", "ref": "NH10", "name": "Singtam – Gangtok",
+        "chainage_from_km": 76, "chainage_to_km": 98,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.18, "level": "LOW", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 20°"] },
+        "simulated": true
+      }
+    }
+  ]
+}

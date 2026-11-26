@@ -1,0 +1,94 @@
+{
+  "type": "FeatureCollection",
+  "fixture": true,
+  "seq": 0,
+  "note": "FAKE data for frontend development. Guwahati–Silchar via NH-27 (Haflong) plus the NH-6 alternate (Shillong). Geometry and chainage are approximate; statuses and risk are made up.",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "nh27-s01",
+      "geometry": { "type": "LineString", "coordinates": [[91.7362, 26.1445], [92.2000, 26.2600], [92.6800, 26.3500]] },
+      "properties": {
+        "corridor": "nh27", "ref": "NH27", "name": "Guwahati – Nagaon",
+        "chainage_from_km": 0, "chainage_to_km": 120,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.10, "level": "LOW", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["flat terrain"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh27-s02",
+      "geometry": { "type": "LineString", "coordinates": [[92.6800, 26.3500], [92.9500, 26.0500], [93.1700, 25.7500]] },
+      "properties": {
+        "corridor": "nh27", "ref": "NH27", "name": "Nagaon – Lumding",
+        "chainage_from_km": 120, "chainage_to_km": 200,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.20, "level": "LOW", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["3-day rain 40 mm"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh27-s03",
+      "geometry": { "type": "LineString", "coordinates": [[93.1700, 25.7500], [93.1000, 25.4500], [93.0200, 25.1700]] },
+      "properties": {
+        "corridor": "nh27", "ref": "NH27", "name": "Lumding – Haflong",
+        "chainage_from_km": 200, "chainage_to_km": 290,
+        "status": "BLOCKED", "restriction": null,
+        "status_reason": "Road washed out near Haflong", "status_captured_at": "2026-11-23T05:10:00+05:30",
+        "risk": { "score": 0.81, "level": "HIGH", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["3-day rain 180 mm", "slope 35°", "4 past slides within 1 km"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh27-s04",
+      "geometry": { "type": "LineString", "coordinates": [[93.0200, 25.1700], [92.9000, 24.9800], [92.7800, 24.8300]] },
+      "properties": {
+        "corridor": "nh27", "ref": "NH27", "name": "Haflong – Silchar",
+        "chainage_from_km": 290, "chainage_to_km": 345,
+        "status": "RESTRICTED", "restriction": { "one_lane": true, "max_weight_t": null },
+        "status_reason": "Convoy movement only", "status_captured_at": "2026-11-22T16:00:00+05:30",
+        "risk": { "score": 0.64, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 33°", "3-day rain 120 mm"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh6-s01",
+      "geometry": { "type": "LineString", "coordinates": [[91.7362, 26.1445], [91.8300, 25.8600], [91.8933, 25.5788]] },
+      "properties": {
+        "corridor": "nh6-alt", "ref": "NH6", "name": "Guwahati – Shillong",
+        "chainage_from_km": 0, "chainage_to_km": 100,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.28, "level": "LOW", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 21°"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh6-s02",
+      "geometry": { "type": "LineString", "coordinates": [[91.8933, 25.5788], [92.0500, 25.5200], [92.2000, 25.4500]] },
+      "properties": {
+        "corridor": "nh6-alt", "ref": "NH6", "name": "Shillong – Jowai",
+        "chainage_from_km": 100, "chainage_to_km": 165,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.33, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 26°"] },
+        "simulated": true
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "nh6-s03",
+      "geometry": { "type": "LineString", "coordinates": [[92.2000, 25.4500], [92.4500, 25.1000], [92.7800, 24.8300]] },
+      "properties": {
+        "corridor": "nh6-alt", "ref": "NH6", "name": "Jowai – Silchar",
+        "chainage_from_km": 165, "chainage_to_km": 300,
+        "status": "OPEN", "restriction": null, "status_reason": null, "status_captured_at": null,
+        "risk": { "score": 0.47, "level": "MEDIUM", "valid_at": "2026-11-23T18:00:00+05:30", "top_factors": ["slope 29°", "3-day rain 70 mm"] },
+        "simulated": true
+      }
+    }
+  ]
+}
