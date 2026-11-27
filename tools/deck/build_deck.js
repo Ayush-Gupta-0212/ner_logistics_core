@@ -333,6 +333,147 @@ pres.addSection({ title: "How it is built" });
   s.addNotes("Six Django apps, each with one job. GeoDjango gives spatial fields and indexes. DRF serves the API and drf-spectacular documents it at /api/docs. Channels handles WebSockets, Celery beat runs hourly jobs, and management commands build the road network, check it, benchmark routing and run the simulator. A custom User model carries roles: control room, field officer, driver.");
 }
 
+// ---------------------------------------------------------------- 9a. one click through every layer
+const MONO = "Consolas";
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("One click, through every layer", { placeholder: "title" });
+  const rows = [
+    ["Browser", "POST /api/network/sections/12/status/", "React sends {status: BLOCKED} with the JWT access token"],
+    ["URLconf", "config/urls.py → gis_network/urls.py", "path() maps the URL to the view function"],
+    ["DRF view", "gis_network/api.py · set_section_status", "@api_view · @permission_classes([IsControlRoom]) · serializer"],
+    ["Service", "gis_network/services.py · apply_status_event", "@transaction.atomic · append StatusEvent · select_for_update"],
+    ["After commit", "core/realtime.py · publish_on_commit", "transaction.on_commit → numbered event to Redis"],
+    ["Channels", "core/consumers.py · ControlTowerConsumer", "every open browser gets it; the section turns red"],
+    ["Simulator", "telemetry/simulator.py · check_status", "reroutes only trucks whose road ahead closed"],
+  ];
+  const y0 = 1.5, rh = 0.7;
+  rows.forEach(([title, path, detail], i) => {
+    const y = y0 + i * rh;
+    s.addShape(S.OVAL, { x: 0.6, y: y + 0.13, w: 0.42, h: 0.42, fill: { color: C.accent1 }, line: { type: "none" }, objectName: `flow ${i + 1}` });
+    s.addText(String(i + 1), { x: 0.6, y: y + 0.13, w: 0.42, h: 0.42, fontSize: 13, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `flow ${i + 1} number` });
+    s.addText(title, { x: 1.2, y, w: 1.75, h: rh, fontSize: 15, bold: true, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `flow ${i + 1} title` });
+    s.addText(
+      [
+        { text: path, options: { fontFace: MONO, fontSize: 12, color: C.accent1, breakLine: true } },
+        { text: detail, options: { fontSize: 12, color: C.accent5 } },
+      ],
+      { x: 3.0, y, w: 5.9, h: rh, valign: "middle", margin: 0, isTextBox: true, objectName: `flow ${i + 1} detail` },
+    );
+    if (i < rows.length - 1) {
+      s.addShape(S.LINE, { x: 0.81, y: y + 0.55, w: 0, h: rh - 0.42, line: { color: "CBD5E1", width: 1.5 }, objectName: `flow link ${i + 1}` });
+    }
+  });
+  card(s, 9.25, 1.5, 3.5, 4.9, { name: "callers card" });
+  s.addText(
+    [
+      { text: "Same service, four callers", options: { bold: true, fontSize: 15, color: C.text1, breakLine: true } },
+      { text: "REST API", options: { bullet: true, fontSize: 13, color: C.text1, breakLine: true } },
+      { text: "Django admin (save_model)", options: { bullet: true, fontSize: 13, color: C.text1, breakLine: true } },
+      { text: "Verified field reports", options: { bullet: true, fontSize: 13, color: C.text1, breakLine: true } },
+      { text: "Demo scenario", options: { bullet: true, fontSize: 13, color: C.text1, breakLine: true } },
+      { text: "No path can skip the rules.", options: { fontSize: 12, italic: true, color: C.accent5, breakLine: true } },
+      { text: " ", options: { fontSize: 8, breakLine: true } },
+      { text: "Errors are HTTP codes", options: { bold: true, fontSize: 15, color: C.text1, breakLine: true } },
+      { text: "401 no token · 403 not control room · 400 bad input · 404 unknown section", options: { fontSize: 13, color: C.accent5 } },
+    ],
+    { x: 9.5, y: 1.7, w: 3.05, h: 4.5, valign: "top", margin: 0, paraSpaceAfter: 5, isTextBox: true, objectName: "callers" },
+  );
+  s.addNotes("This is what happens inside Django when the control room clicks Block. The URLconf sends the request to a DRF view. DRF reads the JWT, our IsControlRoom permission class rejects anyone else with 403, and a serializer validates the body. The view then calls one service function, apply_status_event. In one database transaction it appends a StatusEvent, locks the section row with select_for_update so two reports at the same moment queue up, and recomputes the current status. Only after the commit, through transaction.on_commit, is the event published to Redis; Channels consumers push it to every open browser. The simulator, a separate process, sees the change and reroutes only the affected trucks. The API, the admin, verified field reports and the scenario all call this same service, so nothing can bypass the rules.");
+}
+
+// ---------------------------------------------------------------- 9b. models
+{
+  const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });
+  s.addText("Models: roads in GeoDjango, status as an event log", { placeholder: "title" });
+  const bw = 2.5, bh = 1.1, cols = [0.6, 3.45, 6.3], rowsY = [1.55, 3.25, 4.95];
+  const box = (col, row, name, lines, highlight = false) => {
+    const x = cols[col], y = rowsY[row];
+    s.addShape(S.ROUNDED_RECTANGLE, { x, y, w: bw, h: bh, rectRadius: 0.1, fill: { color: highlight ? C.accent1 : C.background2 }, line: { type: "none" }, objectName: `${name} box` });
+    s.addText(
+      [
+        { text: name, options: { bold: true, fontSize: 14, color: highlight ? C.background1 : C.text1, breakLine: true } },
+        ...lines.map((l, i) => ({ text: l, options: { fontFace: MONO, fontSize: 10.5, color: highlight ? C.background2 : C.accent5, breakLine: i < lines.length - 1 } })),
+      ],
+      { x: x + 0.15, y, w: bw - 0.3, h: bh, valign: "middle", margin: 0, isTextBox: true, objectName: `${name} text` },
+    );
+  };
+  box(0, 0, "Corridor", ["slug, name", "clip_area: MultiPolygon"]);
+  box(1, 0, "CorridorSection", ["corridor FK, name", "geom: MultiLineString"]);
+  box(2, 0, "RoadEdge", ["source, target, cost_s", "geom: LineString · GiST"]);
+  box(0, 1, "Disruption", ["section FK, status", "confidence, point"]);
+  box(1, 1, "StatusEvent", ["status, captured_at", "append-only log"], true);
+  box(2, 1, "SectionStatus", ["OneToOne(section, pk)", "= latest captured_at"], true);
+  box(0, 2, "IncidentReport", ["client_uuid: unique", "photo: ImageField"]);
+  box(1, 2, "User", ["AbstractUser + role", "control · officer · driver"]);
+  box(2, 2, "Place", ["kind, population", "point: PointField"]);
+  const line = (opts, name) => s.addShape(S.LINE, { ...opts, line: { color: HEX.accent5, width: 1.5, ...(opts.arrow ? { endArrowType: "triangle" } : {}) }, objectName: name });
+  line({ x: 3.1, y: 2.1, w: 0.35, h: 0 }, "corridor-section");
+  line({ x: 5.95, y: 2.1, w: 0.35, h: 0 }, "section-edge");
+  line({ x: 4.7, y: 2.65, w: 0, h: 0.6 }, "section-event");
+  line({ x: 5.95, y: 3.8, w: 0.35, h: 0, arrow: true }, "event-status");
+  s.addShape(S.LINE, { x: 2.95, y: 2.65, w: 0.65, h: 0.6, flipH: true, line: { color: HEX.accent5, width: 1.5 }, objectName: "section-disruption" });
+  line({ x: 1.85, y: 4.35, w: 0, h: 0.6 }, "disruption-report");
+  line({ x: 3.1, y: 5.5, w: 0.35, h: 0 }, "report-user");
+  const x = 9.2, w = 3.55;
+  dotRow(s, x, 1.55, w, C.accent1, "GeoDjango fields", "Points and lines become PostGIS columns with spatial indexes.", { h: 1.15, size: 15 });
+  dotRow(s, x, 2.75, w, STATUS.restricted, "Status is an event log", "Current = latest observation, so a late report can't overwrite newer news.", { h: 1.25, size: 15 });
+  dotRow(s, x, 4.05, w, STATUS.open, "Constraints do real work", "A unique device UUID makes sync idempotent; OneToOne keeps one current status.", { h: 1.25, size: 15 });
+  dotRow(s, x, 5.35, w, C.accent5, "13 migrations", "Including CreateExtension(postgis, pgrouting) and a RunSQL sequence.", { h: 1.0, size: 15 });
+  s.addNotes("Fifteen models across seven apps; these are the important ones. Roads are GeoDjango models: LineString edges, MultiLineString sections, Point vertices, all stored as PostGIS geometry with spatial indexes. The key design is road status as an event log: StatusEvent rows are only ever appended, each with the time it was observed and the time it arrived. SectionStatus, a one-to-one with the section, holds the current status, which is always the event with the latest observation time. That is why a report that syncs hours late can't undo newer information, and we get an audit trail for free. Field reports carry the UUID the phone made, with a unique constraint, which is what makes offline sync safe to repeat. The custom User model adds a role. Migrations include hand-written ones that install the PostGIS and pgRouting extensions and create the sequence that numbers live events.");
+}
+
+// ---------------------------------------------------------------- 9c. live updates
+{
+  const s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "How it is built" });
+  s.addText("Live updates: commit first, then Channels", { placeholder: "title" });
+  const bw = 2.1, gap = 0.4, xs = [0, 1, 2, 3, 4].map((i) => 0.6 + i * (bw + gap));
+  const node = (i, y, head, sub, name) => {
+    s.addShape(S.ROUNDED_RECTANGLE, { x: xs[i], y, w: bw, h: 1.0, rectRadius: 0.1, fill: { color: "162133" }, line: { color: "2A3B55", width: 1 }, objectName: `${name} box` });
+    s.addText(
+      [
+        { text: head, options: { bold: true, fontSize: 14, color: C.background1, breakLine: true } },
+        { text: sub, options: { fontFace: MONO, fontSize: 10.5, color: C.accent6 } },
+      ],
+      { x: xs[i] + 0.12, y, w: bw - 0.24, h: 1.0, valign: "middle", margin: 0, isTextBox: true, objectName: `${name} text` },
+    );
+  };
+  const arrow = (from, to, y, name) => s.addShape(S.LINE, { x: xs[from] + bw + 0.05, y, w: xs[to] - xs[from] - bw - 0.1, h: 0, line: { color: HEX.accent6, width: 1.5, endArrowType: "triangle" }, objectName: name });
+  const yA = 1.75, yB = 3.35;
+  s.addText("Road status change", { x: 0.6, y: 1.4, w: 6, h: 0.3, fontSize: 12, bold: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "row A label" });
+  node(0, yA, "Service", "@transaction.atomic", "service");
+  node(1, yA, "on_commit", "publish(type, seq)", "commit");
+  node(2, yA, "Redis layer", "group control_tower", "redis");
+  node(3, yA, "Consumer ×N", "AsyncJsonWebsocket", "consumer");
+  node(4, yA, "Browsers", "apply, or resync", "browsers");
+  [0, 1, 2, 3].forEach((i) => arrow(i, i + 1, yA + 0.5, `arrow A${i}`));
+  s.addText("Truck rerouted (another process)", { x: 0.6, y: 3.0, w: 6, h: 0.3, fontSize: 12, bold: true, color: C.accent5, margin: 0, isTextBox: true, objectName: "row B label" });
+  node(0, yB, "Simulator", "run_simulator", "simulator");
+  node(2, yB, "Redis layer", "group driver_<trip>", "redis2");
+  node(3, yB, "DriverConsumer", "one truck's room", "driver consumer");
+  node(4, yB, "Driver's phone", "English or Hindi", "phone");
+  arrow(0, 2, yB + 0.5, "arrow B0");
+  s.addText("async_to_sync(group_send)", { x: xs[1], y: yB + 0.12, w: bw, h: 0.3, fontFace: MONO, fontSize: 10, color: C.background2, align: "center", margin: 0, isTextBox: true, objectName: "group_send label" });
+  [2, 3].forEach((i) => arrow(i, i + 1, yB + 0.5, `arrow B${i}`));
+  card(s, 0.6, 4.85, 5.9, 1.45, { fill: "162133", name: "asgi card" });
+  s.addText(
+    [
+      { text: "config/asgi.py", options: { fontFace: MONO, fontSize: 13, color: C.accent6, breakLine: true } },
+      { text: "ProtocolTypeRouter: http → Django; websocket → AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter)). One Uvicorn server for both.", options: { fontSize: 13, color: C.background1 } },
+    ],
+    { x: 0.85, y: 4.85, w: 5.45, h: 1.45, valign: "middle", margin: 0, isTextBox: true, objectName: "asgi" },
+  );
+  card(s, 6.8, 4.85, 5.9, 1.45, { fill: "162133", name: "seq card" });
+  s.addText(
+    [
+      { text: "No missed events", options: { bold: true, fontSize: 14, color: C.background1, breakLine: true } },
+      { text: "Each event carries a seq from a PostgreSQL sequence. A client that sees a gap reloads /api/snapshot/ and carries on.", options: { fontSize: 13, color: C.background2 } },
+    ],
+    { x: 7.05, y: 4.85, w: 5.45, h: 1.45, valign: "middle", margin: 0, isTextBox: true, objectName: "seq" },
+  );
+  s.addNotes("Live updates use Django Channels. Uvicorn runs Django as an ASGI application, so one server handles normal HTTP requests and long-lived WebSockets; config/asgi.py routes each protocol. When a service changes road status, it publishes only after the transaction commits, so no browser ever sees an event before the data is saved. The event goes to a Redis channel-layer group; every connected ControlTowerConsumer forwards it to its browser. The simulator is a separate process, a management command, and uses async_to_sync(group_send) to reach the same groups, including one room per truck, so each driver gets only their own alerts, which the phone shows in English or Hindi. Every event is numbered from a PostgreSQL sequence; a client that notices a gap reloads a snapshot. One bug we found: redis-py's default 5-second socket timeout matched channels-redis's 5-second blocking read, so idle sockets dropped; we raised it to 30 seconds.");
+}
+
 // ---------------------------------------------------------------- 10. routing performance
 {
   const s = pres.addSlide({ masterName: "CONTENT_LIGHT", sectionTitle: "How it is built" });

@@ -40,15 +40,15 @@ The slides are in [NER-Control-Tower.pptx](NER-Control-Tower.pptx). For the seco
 | 3:00 | 4 | Introduce the demo storyline, then **switch to the browser** |
 | 3:30 | Live demo | Seven scenario steps (section 3 below), about 5 minutes |
 | 8:30 | Field app | Optional 2-minute field-app demo (section 3b) |
-| 10:30 | 5–9 | Back to slides: rerouting, vehicle-aware, risk, field app, two-report rule |
-| 12:30 | 10–13 | How it is built: architecture, Django, routing performance, data |
-| 14:30 | 14–15 | Real vs simulated, what comes next |
-| 15:00 | 16 | Thank you, questions (keep the browser ready to show answers) |
+| 10:30 | 5–10 | Back to slides: rerouting, vehicle-aware, risk, accessibility, field app, two-report rule |
+| 12:30 | 11–17 | **The Django backend:** architecture, apps, one click through every layer, models, live updates, routing performance, data (talk track in [DJANGO_BACKEND.md](DJANGO_BACKEND.md)) |
+| 18:00 | 18–19 | Real vs simulated, what comes next |
+| 18:30 | 20 | Thank you, questions (keep the browser ready to show answers) |
 
 If you have only 10 minutes:
-- skip slides 5–7 (the demo already showed them);
-- skip the field-app demo and show slides 8–9 instead;
-- then go straight to slide 10.
+- skip slides 5–8 (the demo already showed them);
+- skip the field-app demo and show slides 9–10 instead;
+- then go to slide 11 and, for the backend, show slides 13–15 at least.
 Switch between PowerPoint and the browser with **Alt+Tab**. Keep only those two windows open.
 
 ---
@@ -100,7 +100,7 @@ Afterwards run `manage.py demo_reset`, because these reports are real data, not 
 | N does nothing | Click on the map first (a dropdown had the focus). Check you are signed in (top right shows `● control`). |
 | "Couldn't reach the backend" | The backend tab in Windows Terminal stopped. Close all tabs and run `scripts\start-dev.cmd` again. |
 | Trucks don't move | The simulator tab stopped. Restart it, or run `start-dev.cmd` again. |
-| Map background is blank | No internet. Carry on: roads and trucks still show. Or use slides 5–7. |
+| Map background is blank | No internet. Carry on: roads and trucks still show. Or use slides 5–10. |
 | Anything weird mid-demo | Press **R**, run `manage.py demo_reset`, or go back to the slides. Slides 5–7 cover the demo. |
 
 ---

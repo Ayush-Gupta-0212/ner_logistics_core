@@ -6,7 +6,7 @@ This is for the second half of the presentation, after the website demo. It cove
 - every Django feature the project uses, with the file to open for each;
 - a 10-minute code tour, and the questions a professor is likely to ask.
 
-All paths are relative to `backend/`. Open the project in VS Code before you start, so each file is one click away.
+Slides 11–17 of the deck go with this part: slide 13 is the request walkthrough (section 6), slide 14 the models (section 5) and slide 15 the live updates (section 9). All paths are relative to `backend/`. Open the project in VS Code before you start, so each file is one click away.
 
 ---
 
