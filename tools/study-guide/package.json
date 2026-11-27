@@ -1,0 +1,1 @@
+{"name":"ner-study-guide","private":true,"version":"1.0.0","description":"Builds docs/presentation/NER-Backend-Study-Guide.docx","dependencies":{"docx":"^9.16.1"}}
