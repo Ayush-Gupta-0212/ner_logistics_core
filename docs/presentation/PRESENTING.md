@@ -6,7 +6,7 @@ This guide covers:
 - a click-by-click script for the live demo, with fallbacks;
 - the questions a professor is likely to ask, with short answers you can give in your own words.
 
-The slides are in [NER-Control-Tower.pptx](NER-Control-Tower.pptx). Every slide has speaker notes (PowerPoint: **View → Notes**, or Presenter View on the second screen).
+The slides are in [NER-Control-Tower.pptx](NER-Control-Tower.pptx). For the second half, where you explain the Django backend, use [DJANGO_BACKEND.md](DJANGO_BACKEND.md): it has a request walkthrough, a code tour and Django-specific Q&A. Every slide has speaker notes (PowerPoint: **View → Notes**, or Presenter View on the second screen).
 
 ---
 
